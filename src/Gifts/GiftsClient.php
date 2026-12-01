@@ -69,9 +69,13 @@ class GiftsClient
      * to the next: the most recently recorded first for `date_desc`, the earliest recorded first
      * for `date_asc`.
      *
-     * `sort`, `donor_id`, `type` and `q` work together. Send the same ones on every
-     * page: a cursor sent with a different `sort`, `donor_id`, `type` or `q` returns
-     * `400 invalid_cursor`. An unknown `sort` returns `400 validation_failed` with
+     * `sort`, `donor_id`, `campaign_id`, `custom_field`, `custom_field_value`, `type` and `q` work together. Send the same ones on every
+     * page: a cursor sent with a different `sort`, `donor_id`, `campaign_id`, `custom_field`, `custom_field_value`, `type` or `q` returns
+     * `400 invalid_cursor`. `campaign_id` lists only the gifts and pledges recorded to that campaign, and returns
+     * `404 campaign_not_found` when it is not one of this institution's campaigns. `include_custom_fields=true` adds `custom_fields` to every gift and pledge: each of the institution's gift
+     * custom fields that applies to the record, with the record's answer or no value. `custom_field` with `custom_field_value` lists only
+     * the gifts and pledges whose answer to that field matches, ignoring case; a name that is not exactly one gift custom field, or one sent without the
+     * other, returns `400 validation_failed` naming the parameter. An unknown `sort` returns `400 validation_failed` with
      * `param` set to `sort`.
      *
      *
@@ -88,7 +92,7 @@ class GiftsClient
      * page of one walk; start the next sync from it. A gift may appear in two syncs in a row, but none is
      * missed.
      *
-     * `changed_since` works with `donor_id` and `type`. With `sort` or `q` it
+     * `changed_since` works with `donor_id` and `type`. With `sort`, `q`, `campaign_id` or `custom_field` it
      * returns `400 validation_failed` with `param` naming the parameter it cannot be combined
      * with. A time in the future, or anything but a whole number of seconds, returns
      * `400 validation_failed` with `param` set to `changed_since`. A cursor sent with a
@@ -337,9 +341,13 @@ class GiftsClient
      * to the next: the most recently recorded first for `date_desc`, the earliest recorded first
      * for `date_asc`.
      *
-     * `sort`, `donor_id`, `type` and `q` work together. Send the same ones on every
-     * page: a cursor sent with a different `sort`, `donor_id`, `type` or `q` returns
-     * `400 invalid_cursor`. An unknown `sort` returns `400 validation_failed` with
+     * `sort`, `donor_id`, `campaign_id`, `custom_field`, `custom_field_value`, `type` and `q` work together. Send the same ones on every
+     * page: a cursor sent with a different `sort`, `donor_id`, `campaign_id`, `custom_field`, `custom_field_value`, `type` or `q` returns
+     * `400 invalid_cursor`. `campaign_id` lists only the gifts and pledges recorded to that campaign, and returns
+     * `404 campaign_not_found` when it is not one of this institution's campaigns. `include_custom_fields=true` adds `custom_fields` to every gift and pledge: each of the institution's gift
+     * custom fields that applies to the record, with the record's answer or no value. `custom_field` with `custom_field_value` lists only
+     * the gifts and pledges whose answer to that field matches, ignoring case; a name that is not exactly one gift custom field, or one sent without the
+     * other, returns `400 validation_failed` naming the parameter. An unknown `sort` returns `400 validation_failed` with
      * `param` set to `sort`.
      *
      *
@@ -356,7 +364,7 @@ class GiftsClient
      * page of one walk; start the next sync from it. A gift may appear in two syncs in a row, but none is
      * missed.
      *
-     * `changed_since` works with `donor_id` and `type`. With `sort` or `q` it
+     * `changed_since` works with `donor_id` and `type`. With `sort`, `q`, `campaign_id` or `custom_field` it
      * returns `400 validation_failed` with `param` naming the parameter it cannot be combined
      * with. A time in the future, or anything but a whole number of seconds, returns
      * `400 validation_failed` with `param` set to `changed_since`. A cursor sent with a
@@ -384,6 +392,18 @@ class GiftsClient
         $query = [];
         if ($request->donorId != null) {
             $query['donor_id'] = $request->donorId;
+        }
+        if ($request->campaignId != null) {
+            $query['campaign_id'] = $request->campaignId;
+        }
+        if ($request->includeCustomFields != null) {
+            $query['include_custom_fields'] = $request->includeCustomFields;
+        }
+        if ($request->customField != null) {
+            $query['custom_field'] = $request->customField;
+        }
+        if ($request->customFieldValue != null) {
+            $query['custom_field_value'] = $request->customFieldValue;
         }
         if ($request->type != null) {
             $query['type'] = $request->type;

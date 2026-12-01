@@ -50,6 +50,15 @@ class DonorV1 extends JsonSerializableType
     public ?string $phone;
 
     /**
+     * The donor's External ID, the ID the institution gives the donor in its own files and shows as External
+     * System ID on the donor's page. Null when the donor has none.
+     *
+     * @var ?string $externalId
+     */
+    #[JsonProperty('external_id')]
+    public ?string $externalId;
+
+    /**
      * Whether this is an individual donor or a donor organization: `Individual` or
      * `Organization`. Mirrors the `role` field on the create request.
      *
@@ -261,6 +270,7 @@ class DonorV1 extends JsonSerializableType
      *   lastName?: ?string,
      *   email?: ?string,
      *   phone?: ?string,
+     *   externalId?: ?string,
      *   role?: ?value-of<DonorV1Role>,
      *   archived?: ?bool,
      *   dateOfBirth?: ?int,
@@ -303,6 +313,7 @@ class DonorV1 extends JsonSerializableType
         $this->lastName = $values['lastName'] ?? null;
         $this->email = $values['email'] ?? null;
         $this->phone = $values['phone'] ?? null;
+        $this->externalId = $values['externalId'] ?? null;
         $this->role = $values['role'] ?? null;
         $this->archived = $values['archived'] ?? null;
         $this->dateOfBirth = $values['dateOfBirth'] ?? null;

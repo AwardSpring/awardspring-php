@@ -4,12 +4,8 @@ namespace Awardspring\Students;
 
 use Psr\Http\Client\ClientInterface;
 use Awardspring\Core\Client\RawClient;
-use Awardspring\Students\Requests\ListStudentsRequest;
-use Awardspring\Core\Pagination\Pager;
-use Awardspring\Types\StudentV1;
-use Awardspring\Core\Pagination\CursorPager;
-use Awardspring\Types\StudentV1ListResponse;
-use Awardspring\Students\Requests\CreateStudentV1Request;
+use Awardspring\Students\Requests\GetQualificationsStudentsRequest;
+use Awardspring\Types\StudentQualificationsV1;
 use Awardspring\Exceptions\AwardspringException;
 use Awardspring\Exceptions\AwardspringApiException;
 use Awardspring\Core\Json\JsonApiRequest;
@@ -17,6 +13,14 @@ use Awardspring\Environments;
 use Awardspring\Core\Client\HttpMethod;
 use JsonException;
 use Psr\Http\Client\ClientExceptionInterface;
+use Awardspring\Students\Requests\GetAnswersStudentsRequest;
+use Awardspring\Types\StudentAnswersV1;
+use Awardspring\Students\Requests\ListStudentsRequest;
+use Awardspring\Core\Pagination\Pager;
+use Awardspring\Types\StudentV1;
+use Awardspring\Core\Pagination\CursorPager;
+use Awardspring\Types\StudentV1ListResponse;
+use Awardspring\Students\Requests\CreateStudentV1Request;
 use Awardspring\Students\Requests\UpdateStudentV1Request;
 
 class StudentsClient
@@ -53,6 +57,171 @@ class StudentsClient
     ) {
         $this->client = $client;
         $this->options = $options ?? [];
+    }
+
+    /**
+     * Returns one entry per award cycle, each with one result per scholarship. `verdict` is `qualified`,
+     * `not_qualified` or `not_checked_yet`, and it is the result the last matching run saved: the same
+     * answer the student profile gives. For a `not_qualified` scholarship, `missed_rules` lists the
+     * qualifications the student misses today, each with its group, the rule as the scholarship words it, and what
+     * the student answered. A student qualifies by meeting every rule of any one group. `note` explains a
+     * verdict the rules do not explain, for example answers that changed after the last matching run.
+     *
+     *
+     * Without `award_cycle_id` every open award cycle answers; with it, only that cycle. When called on behalf of
+     * a signed-in person with limited departments, a scholarship outside those departments is left out and
+     * `scholarships_left_out` counts them. Returns `404 student_not_found`, naming `id` in `param`,
+     * if no such student belongs to this institution, and `404 award_cycle_not_found` for an award cycle it does
+     * not have.
+     *
+     * `verdict` keeps only scholarships with that result: `qualified` or `not_qualified`; leave it out
+     * for every scholarship. `scholarship_id` keeps only that one scholarship. Both can be sent together.
+     * A scholarship that is missing, or outside the caller's departments, returns `404 scholarship_not_found`,
+     * naming `scholarship_id` in `param`; any other `verdict` returns `400 validation_failed`.
+     * `scholarships_left_out` still counts every scholarship hidden by departments, whatever the filters.
+     *
+     *
+     * Assistant capability: `springiq_get_student_qualifications`. Required permission: Users (applies when called on behalf of a signed-in person).
+     *
+     * Example:
+     * ```php
+     * $client->students->getQualifications(
+     *     'id',
+     *     new GetQualificationsStudentsRequest([]),
+     * );
+     * ```
+     *
+     * @param string $id
+     * @param GetQualificationsStudentsRequest $request
+     * @param ?array{
+     *   baseUrl?: string,
+     *   maxRetries?: int,
+     *   timeout?: float,
+     *   headers?: array<string, string>,
+     *   queryParameters?: array<string, mixed>,
+     *   bodyProperties?: array<string, mixed>,
+     * } $options
+     * @return ?StudentQualificationsV1
+     * @throws AwardspringException
+     * @throws AwardspringApiException
+     */
+    public function getQualifications(string $id, GetQualificationsStudentsRequest $request = new GetQualificationsStudentsRequest(), ?array $options = null): ?StudentQualificationsV1
+    {
+        $options = array_merge($this->options, $options ?? []);
+        $query = [];
+        if ($request->awardCycleId != null) {
+            $query['award_cycle_id'] = $request->awardCycleId;
+        }
+        if ($request->verdict != null) {
+            $query['verdict'] = $request->verdict;
+        }
+        if ($request->scholarshipId != null) {
+            $query['scholarship_id'] = $request->scholarshipId;
+        }
+        try {
+            $response = $this->client->sendRequest(
+                new JsonApiRequest(
+                    baseUrl: $options['baseUrl'] ?? $this->client->options['baseUrl'] ?? Environments::UnitedStates->value,
+                    path: "api/v1/students/{$id}/qualifications",
+                    method: HttpMethod::GET,
+                    query: $query,
+                ),
+                $options,
+            );
+            $statusCode = $response->getStatusCode();
+            if ($statusCode >= 200 && $statusCode < 400) {
+                $json = $response->getBody()->getContents();
+                if (empty($json)) {
+                    return null;
+                }
+                return StudentQualificationsV1::fromJson($json);
+            }
+        } catch (JsonException $e) {
+            throw new AwardspringException(message: "Failed to deserialize response: {$e->getMessage()}", previous: $e);
+        } catch (ClientExceptionInterface $e) {
+            throw new AwardspringException(message: $e->getMessage(), previous: $e);
+        }
+        throw new AwardspringApiException(
+            message: 'API request failed',
+            statusCode: $statusCode,
+            body: $response->getBody()->getContents(),
+        );
+    }
+
+    /**
+     * `q` is required: a word or phrase from the question, matched ignoring case, for example `GPA`.
+     *             Returns one entry per award cycle with the matching questions, each worded as that cycle's application words
+     *             it, and the student's `answer`, or `null` when the student has not answered. `answers` is empty
+     *             for a cycle in which no question matched. Only the general application's questions are searched.
+     *
+     *
+     *             Without `award_cycle_id` every open award cycle answers; with it, only that cycle. Leaving out `q`
+     *             returns `400 validation_failed`. Returns `404 student_not_found`, naming `id` in `param`, if
+     *             no such student belongs to this institution.
+     *
+     *
+     * Assistant capability: `springiq_get_student_answers`. Required permission: Users (applies when called on behalf of a signed-in person).
+     *
+     * Example:
+     * ```php
+     * $client->students->getAnswers(
+     *     'id',
+     *     new GetAnswersStudentsRequest([
+     *         'q' => 'q',
+     *     ]),
+     * );
+     * ```
+     *
+     * @param string $id
+     * @param GetAnswersStudentsRequest $request
+     * @param ?array{
+     *   baseUrl?: string,
+     *   maxRetries?: int,
+     *   timeout?: float,
+     *   headers?: array<string, string>,
+     *   queryParameters?: array<string, mixed>,
+     *   bodyProperties?: array<string, mixed>,
+     * } $options
+     * @return ?StudentAnswersV1
+     * @throws AwardspringException
+     * @throws AwardspringApiException
+     */
+    public function getAnswers(string $id, GetAnswersStudentsRequest $request, ?array $options = null): ?StudentAnswersV1
+    {
+        $options = array_merge($this->options, $options ?? []);
+        $query = [];
+        $query['q'] = $request->q;
+        if ($request->awardCycleId != null) {
+            $query['award_cycle_id'] = $request->awardCycleId;
+        }
+        try {
+            $response = $this->client->sendRequest(
+                new JsonApiRequest(
+                    baseUrl: $options['baseUrl'] ?? $this->client->options['baseUrl'] ?? Environments::UnitedStates->value,
+                    path: "api/v1/students/{$id}/answers",
+                    method: HttpMethod::GET,
+                    query: $query,
+                ),
+                $options,
+            );
+            $statusCode = $response->getStatusCode();
+            if ($statusCode >= 200 && $statusCode < 400) {
+                $json = $response->getBody()->getContents();
+                if (empty($json)) {
+                    return null;
+                }
+                return StudentAnswersV1::fromJson($json);
+            }
+        } catch (JsonException $e) {
+            throw new AwardspringException(message: "Failed to deserialize response: {$e->getMessage()}", previous: $e);
+        } catch (ClientExceptionInterface $e) {
+            throw new AwardspringException(message: $e->getMessage(), previous: $e);
+        }
+        throw new AwardspringApiException(
+            message: 'API request failed',
+            statusCode: $statusCode,
+            body: $response->getBody()->getContents(),
+        );
     }
 
     /**

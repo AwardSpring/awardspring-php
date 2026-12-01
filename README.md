@@ -147,6 +147,23 @@ $client->gifts->get(
 namespace Example;
 
 use Awardspring\AwardspringApiClient;
+use Awardspring\GiftImports\Requests\ListGiftImportsRequest;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->giftImports->list(
+    new ListGiftImportsRequest([]),
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
 use Awardspring\Scholarships\Requests\ListScholarshipsRequest;
 
 $client = new AwardspringApiClient(
@@ -238,6 +255,42 @@ $client->scholarships->listAwardedStudents(
 namespace Example;
 
 use Awardspring\AwardspringApiClient;
+use Awardspring\Scholarships\Requests\ListReviewResultsScholarshipsRequest;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->scholarships->listReviewResults(
+    'scholarshipId',
+    new ListReviewResultsScholarshipsRequest([]),
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
+use Awardspring\Scholarships\Requests\GetQualifiedStudentsScholarshipsRequest;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->scholarships->getQualifiedStudents(
+    'scholarshipId',
+    new GetQualifiedStudentsScholarshipsRequest([]),
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
 use Awardspring\Students\Requests\ListStudentsRequest;
 
 $client = new AwardspringApiClient(
@@ -261,6 +314,77 @@ $client = new AwardspringApiClient(
 );
 $client->students->get(
     'id',
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
+use Awardspring\Students\Requests\GetQualificationsStudentsRequest;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->students->getQualifications(
+    'id',
+    new GetQualificationsStudentsRequest([]),
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
+use Awardspring\Students\Requests\GetAnswersStudentsRequest;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->students->getAnswers(
+    'id',
+    new GetAnswersStudentsRequest([
+        'q' => 'q',
+    ]),
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->studentImports->get(
+    'importId',
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
+use Awardspring\StudentImports\Requests\ListProblemsStudentImportsRequest;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->studentImports->listProblems(
+    new ListProblemsStudentImportsRequest([]),
 );
 
 ```
@@ -312,6 +436,23 @@ $client = new AwardspringApiClient(
 );
 $client->funds->list(
     new ListFundsRequest([]),
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
+use Awardspring\Campaigns\Requests\ListCampaignsRequest;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->campaigns->list(
+    new ListCampaignsRequest([]),
 );
 
 ```
@@ -489,6 +630,23 @@ $client->reviewerAssignments->listJobRows(
 namespace Example;
 
 use Awardspring\AwardspringApiClient;
+use Awardspring\ReviewerAssignments\Requests\ListProgressReviewerAssignmentsRequest;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->reviewerAssignments->listProgress(
+    new ListProgressReviewerAssignmentsRequest([]),
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
 use Awardspring\Donors\Requests\CreateDonorV1Request;
 
 $client = new AwardspringApiClient(
@@ -654,6 +812,26 @@ $client = new AwardspringApiClient(
 );
 $client->students->create(
     new CreateStudentV1Request([]),
+);
+
+```
+
+```php
+<?php
+
+namespace Example;
+
+use Awardspring\AwardspringApiClient;
+use Awardspring\StudentImports\Requests\CreateStudentImportsRequest;
+use Awardspring\Utils\File;
+
+$client = new AwardspringApiClient(
+    apiKey: '<value>',
+);
+$client->studentImports->create(
+    new CreateStudentImportsRequest([
+        'file' => File::createFromString("example_file", "example_file"),
+    ]),
 );
 
 ```

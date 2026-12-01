@@ -19,8 +19,8 @@ class CreateDonorActivityV1Request extends JsonSerializableType
     public ?string $activityType;
 
     /**
-     * ISO 8601 date or date-time the activity occurred (or is scheduled for, when in the future). A full
-     * date is required — examples: `"2026-04-03"`, `"2026-04-03T10:00:00Z"`, `"2026-04-03T10:00:00-05:00"`.
+     * ISO 8601 date or date-time the activity occurred (or is scheduled for, when in the future). Optional:
+     * when left out, the activity is dated today in the tenant's time zone. A given date must be a full date — examples: `"2026-04-03"`, `"2026-04-03T10:00:00Z"`, `"2026-04-03T10:00:00-05:00"`.
      * Time-of-day is optional. The date is interpreted in the tenant's configured time zone and persisted in UTC.
      *
      * @var ?string $activityDate

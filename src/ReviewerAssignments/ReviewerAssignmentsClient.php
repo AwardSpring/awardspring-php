@@ -22,6 +22,9 @@ use Awardspring\Types\ReviewerAssignmentJobV1;
 use Awardspring\ReviewerAssignments\Requests\ListJobRowsReviewerAssignmentsRequest;
 use Awardspring\Types\ReviewerAssignmentJobRowV1;
 use Awardspring\Types\ReviewerAssignmentJobRowV1ListResponse;
+use Awardspring\ReviewerAssignments\Requests\ListProgressReviewerAssignmentsRequest;
+use Awardspring\Types\ReviewProgressV1;
+use Awardspring\Types\ReviewProgressV1ListResponse;
 
 class ReviewerAssignmentsClient
 {
@@ -311,6 +314,60 @@ class ReviewerAssignmentsClient
     }
 
     /**
+     * Returns one row per review group, in the standard list envelope. Each row names the group and its award cycle
+     * and lists its reviewers; each reviewer has `reviews_completed` and `reviews_assigned`, equal to the
+     * Reviewer Assignment tab's Completed and Assigned for that group and panel. A reviewer in the group with
+     * nothing assigned is listed with 0 of 0. On a group with two panels a reviewer is listed once per panel, with
+     * `panel` set to `1` or `2`; `panel` is null on a group with one panel.
+     *
+     *
+     * With no filter, lists every review group in the current award cycle. Send `award_cycle_id` to list
+     * another cycle. Name one group by `review_group_id`, its stored ID, or by `review_group_name`,
+     * optionally with `award_cycle_id` to say which cycle's group is meant. A group that does not exist at
+     * your institution, including one from another institution, returns `404 review_group_not_found`, and so
+     * does a name that fits no group. A name that fits more than one group returns `400 validation_failed`
+     * naming each. Send `behind_only=true` to list only reviewers who have finished fewer reviews than they
+     * were given; a group with no such reviewer is still listed, with no reviewers. Send the same filters on every
+     * page: they are recorded in the cursor, and a page request whose filters do not match the cursor's is
+     * refused.
+     *
+     *
+     * Assistant capability: `springiq_get_review_progress`.
+     *
+     * Example:
+     * ```php
+     * $client->reviewerAssignments->listProgress(
+     *     new ListProgressReviewerAssignmentsRequest([]),
+     * );
+     * ```
+     *
+     * @param ListProgressReviewerAssignmentsRequest $request
+     * @param ?array{
+     *   baseUrl?: string,
+     *   maxRetries?: int,
+     *   timeout?: float,
+     *   headers?: array<string, string>,
+     *   queryParameters?: array<string, mixed>,
+     *   bodyProperties?: array<string, mixed>,
+     * } $options
+     * @return Pager<ReviewProgressV1>
+     */
+    public function listProgress(ListProgressReviewerAssignmentsRequest $request = new ListProgressReviewerAssignmentsRequest(), ?array $options = null): Pager
+    {
+        return new CursorPager(
+            request: $request,
+            getNextPage: fn (ListProgressReviewerAssignmentsRequest $request) => $this->_listProgress($request, $options),
+            setCursor: function (ListProgressReviewerAssignmentsRequest $request, ?string $cursor) {
+                $request->startingAfter = $cursor;
+            },
+            /* @phpstan-ignore-next-line */
+            getNextCursor: fn (?ReviewProgressV1ListResponse $response) => $response?->nextCursor ?? null,
+            /* @phpstan-ignore-next-line */
+            getItems: fn (?ReviewProgressV1ListResponse $response) => $response?->data ?? [],
+        );
+    }
+
+    /**
      * Returns one row per pair, as the Reviewer Assignment tab shows them, in the standard list envelope. Each row
      * has the group's name and award cycle, the panel number on a group with two panels, and the reviewer and the
      * applicant with name, email and stored ID. Rows are ordered by panel, then reviewer, then applicant.
@@ -460,6 +517,98 @@ class ReviewerAssignmentsClient
                     return null;
                 }
                 return ReviewerAssignmentJobRowV1ListResponse::fromJson($json);
+            }
+        } catch (JsonException $e) {
+            throw new AwardspringException(message: "Failed to deserialize response: {$e->getMessage()}", previous: $e);
+        } catch (ClientExceptionInterface $e) {
+            throw new AwardspringException(message: $e->getMessage(), previous: $e);
+        }
+        throw new AwardspringApiException(
+            message: 'API request failed',
+            statusCode: $statusCode,
+            body: $response->getBody()->getContents(),
+        );
+    }
+
+    /**
+     * Returns one row per review group, in the standard list envelope. Each row names the group and its award cycle
+     * and lists its reviewers; each reviewer has `reviews_completed` and `reviews_assigned`, equal to the
+     * Reviewer Assignment tab's Completed and Assigned for that group and panel. A reviewer in the group with
+     * nothing assigned is listed with 0 of 0. On a group with two panels a reviewer is listed once per panel, with
+     * `panel` set to `1` or `2`; `panel` is null on a group with one panel.
+     *
+     *
+     * With no filter, lists every review group in the current award cycle. Send `award_cycle_id` to list
+     * another cycle. Name one group by `review_group_id`, its stored ID, or by `review_group_name`,
+     * optionally with `award_cycle_id` to say which cycle's group is meant. A group that does not exist at
+     * your institution, including one from another institution, returns `404 review_group_not_found`, and so
+     * does a name that fits no group. A name that fits more than one group returns `400 validation_failed`
+     * naming each. Send `behind_only=true` to list only reviewers who have finished fewer reviews than they
+     * were given; a group with no such reviewer is still listed, with no reviewers. Send the same filters on every
+     * page: they are recorded in the cursor, and a page request whose filters do not match the cursor's is
+     * refused.
+     *
+     *
+     * Assistant capability: `springiq_get_review_progress`.
+     *
+     * @param ListProgressReviewerAssignmentsRequest $request
+     * @param ?array{
+     *   baseUrl?: string,
+     *   maxRetries?: int,
+     *   timeout?: float,
+     *   headers?: array<string, string>,
+     *   queryParameters?: array<string, mixed>,
+     *   bodyProperties?: array<string, mixed>,
+     * } $options
+     * @return ?ReviewProgressV1ListResponse
+     * @throws AwardspringException
+     * @throws AwardspringApiException
+     */
+    private function _listProgress(ListProgressReviewerAssignmentsRequest $request = new ListProgressReviewerAssignmentsRequest(), ?array $options = null): ?ReviewProgressV1ListResponse
+    {
+        $options = array_merge($this->options, $options ?? []);
+        $query = [];
+        if ($request->reviewGroupId != null) {
+            $query['review_group_id'] = $request->reviewGroupId;
+        }
+        if ($request->reviewGroupName != null) {
+            $query['review_group_name'] = $request->reviewGroupName;
+        }
+        if ($request->awardCycleId != null) {
+            $query['award_cycle_id'] = $request->awardCycleId;
+        }
+        if ($request->behindOnly != null) {
+            $query['behind_only'] = $request->behindOnly;
+        }
+        if ($request->limit != null) {
+            $query['limit'] = $request->limit;
+        }
+        if ($request->startingAfter != null) {
+            $query['starting_after'] = $request->startingAfter;
+        }
+        if ($request->endingBefore != null) {
+            $query['ending_before'] = $request->endingBefore;
+        }
+        if ($request->include != null) {
+            $query['include'] = $request->include;
+        }
+        try {
+            $response = $this->client->sendRequest(
+                new JsonApiRequest(
+                    baseUrl: $options['baseUrl'] ?? $this->client->options['baseUrl'] ?? Environments::UnitedStates->value,
+                    path: "api/v1/review-progress",
+                    method: HttpMethod::GET,
+                    query: $query,
+                ),
+                $options,
+            );
+            $statusCode = $response->getStatusCode();
+            if ($statusCode >= 200 && $statusCode < 400) {
+                $json = $response->getBody()->getContents();
+                if (empty($json)) {
+                    return null;
+                }
+                return ReviewProgressV1ListResponse::fromJson($json);
             }
         } catch (JsonException $e) {
             throw new AwardspringException(message: "Failed to deserialize response: {$e->getMessage()}", previous: $e);

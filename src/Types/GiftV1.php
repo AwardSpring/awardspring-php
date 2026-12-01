@@ -79,6 +79,12 @@ class GiftV1 extends JsonSerializableType
     public ?string $campaignId;
 
     /**
+     * @var ?string $campaignName The name of the campaign the gift or pledge belongs to, or `null` when it has none.
+     */
+    #[JsonProperty('campaign_name')]
+    public ?string $campaignName;
+
+    /**
      * @var ?bool $isCompleted For a pledge, whether it has been fulfilled.
      */
     #[JsonProperty('is_completed')]
@@ -120,6 +126,16 @@ class GiftV1 extends JsonSerializableType
     public ?int $lastChangedAt;
 
     /**
+     * Present only when the list was requested with `include_custom_fields=true`: the institution's gift custom
+     * fields that apply to this kind of record (gift or pledge), in the order the institution lists them, each with this
+     * record's answer. A field with no answer is included with no value. Otherwise the key is omitted.
+     *
+     * @var ?array<GiftCustomFieldAnswerV1> $customFields
+     */
+    #[JsonProperty('custom_fields'), ArrayType([GiftCustomFieldAnswerV1::class])]
+    public ?array $customFields;
+
+    /**
      * Present, and `true`, only on a gift or pledge that was removed. Removed gifts appear only in a
      * gifts list requested with `changed_since`, and carry only `object`, `id`,
      * `deleted` and `removed_at`. Otherwise the key is omitted.
@@ -150,11 +166,13 @@ class GiftV1 extends JsonSerializableType
      *   description?: ?string,
      *   fundId?: ?string,
      *   campaignId?: ?string,
+     *   campaignName?: ?string,
      *   isCompleted?: ?bool,
      *   giftAcknowledgementSent?: ?bool,
      *   date?: ?int,
      *   softCredits?: ?array<SoftCreditV1>,
      *   lastChangedAt?: ?int,
+     *   customFields?: ?array<GiftCustomFieldAnswerV1>,
      *   deleted?: ?bool,
      *   removedAt?: ?int,
      * } $values
@@ -172,11 +190,13 @@ class GiftV1 extends JsonSerializableType
         $this->description = $values['description'] ?? null;
         $this->fundId = $values['fundId'] ?? null;
         $this->campaignId = $values['campaignId'] ?? null;
+        $this->campaignName = $values['campaignName'] ?? null;
         $this->isCompleted = $values['isCompleted'] ?? null;
         $this->giftAcknowledgementSent = $values['giftAcknowledgementSent'] ?? null;
         $this->date = $values['date'] ?? null;
         $this->softCredits = $values['softCredits'] ?? null;
         $this->lastChangedAt = $values['lastChangedAt'] ?? null;
+        $this->customFields = $values['customFields'] ?? null;
         $this->deleted = $values['deleted'] ?? null;
         $this->removedAt = $values['removedAt'] ?? null;
     }

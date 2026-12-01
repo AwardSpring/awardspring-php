@@ -46,7 +46,8 @@ class DonorCustomFieldV1 extends JsonSerializableType
 
     /**
      * The answers a `single_select` or `multiple_select` field offers, in the order the field lists them.
-     * Empty for every other kind.
+     * Empty for every other kind. Omitted on a donor list row: the donor's profile and the institution's custom field
+     * settings list them.
      *
      * @var ?array<string> $choices
      */

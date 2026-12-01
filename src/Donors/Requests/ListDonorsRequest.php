@@ -24,6 +24,17 @@ class ListDonorsRequest extends JsonSerializableType
     public ?string $q;
 
     /**
+     * Only donors whose External ID is exactly this (`?external_id=`), ignoring case and spaces around it:
+     * `90006` finds a donor whose External ID is `90006` but not one whose External ID is
+     * `900060`. A donor with no email is found too. Works with `q`, `level`,
+     * `giving_status` and the custom field filter, and a donor must match all of them. Leave it out for
+     * every donor.
+     *
+     * @var ?string $externalId
+     */
+    public ?string $externalId;
+
+    /**
      * Only donors at these levels (`?level=`): `Annual`, `Mid`, `Major` or
      * `Principal`, the values of the donor's `level` field, in any case. Send several
      * comma-separated (`level=major,principal`) or repeat the parameter; a donor at any of
@@ -58,15 +69,46 @@ class ListDonorsRequest extends JsonSerializableType
     public ?string $sort;
 
     /**
+     * Set `true` (`?include_custom_fields=true`) to return each donor's answers to the school's donor
+     * custom fields in `custom_fields` on every row, the same fields and answers the donor's profile shows. A
+     * donor with no answer to a field gets the field with no value. Leave it out, or send `false`, and the
+     * rows carry no `custom_fields`.
+     *
+     * @var ?bool $includeCustomFields
+     */
+    public ?bool $includeCustomFields;
+
+    /**
+     * Only donors whose answer to this donor custom field matches `custom_field_value`
+     * (`?custom_field=Favorite Sport&custom_field_value=Basketball`). The name is not case sensitive. A name
+     * no donor custom field has, or that more than one has, returns `400 validation_failed`, as does sending
+     * it without `custom_field_value`. Only text, number, single select and multiple select fields can be
+     * filtered. Leave it out for every donor.
+     *
+     * @var ?string $customField
+     */
+    public ?string $customField;
+
+    /**
+     * The answer `custom_field` must equal. A text field matches ignoring case, a number field by value (trailing zeros ignored), and
+     * a select field when the donor chose the option with that name (any chosen option, for a multiple select).
+     * Sending it without `custom_field` returns `400 validation_failed`.
+     *
+     * @var ?string $customFieldValue
+     */
+    public ?string $customFieldValue;
+
+    /**
      * Only donors that changed at or after this time (`?changed_since=`), in UTC epoch seconds, such
      * as `1767225600`. The list is then in the order the donors changed, oldest change first, and
      * includes donors whose record was archived, marked `archived: true`. With no
-     * `level` or `giving_status`, it also lists each donor removed since that time, with only
-     * its `id`, `deleted` and `removed_at`, including a person who stops being a donor but
+     * `level`, `giving_status` or `custom_field`, it also lists each donor removed since that time,
+     * with only its `id`, `deleted` and `removed_at`, including a person who stops being a donor but
      * keeps their account. Such a person who becomes a donor again is listed again, as a change after the
-     * removal, with the same `id`. Start the next sync from the list's
+     * removal, with the same `id`. A list narrowed by any of those filters leaves removals out, so a sync
+     * client keeps one `changed_since` sync with no other filter to learn of them. Start the next sync from the list's
      * `complete_up_to`. A time in the future, or anything but a whole number of seconds, returns
-     * `400 validation_failed`. It cannot be combined with `q` or `sort`.
+     * `400 validation_failed`. It cannot be combined with `q`, `external_id` or `sort`.
      *
      * @var ?int $changedSince
      */
@@ -95,9 +137,13 @@ class ListDonorsRequest extends JsonSerializableType
     /**
      * @param array{
      *   q?: ?string,
+     *   externalId?: ?string,
      *   level?: ?array<value-of<ListDonorsRequestLevelItem>>,
      *   givingStatus?: ?array<value-of<ListDonorsRequestGivingStatusItem>>,
      *   sort?: ?value-of<ListDonorsRequestSort>,
+     *   includeCustomFields?: ?bool,
+     *   customField?: ?string,
+     *   customFieldValue?: ?string,
      *   changedSince?: ?int,
      *   limit?: ?int,
      *   startingAfter?: ?string,
@@ -109,9 +155,13 @@ class ListDonorsRequest extends JsonSerializableType
         array $values = [],
     ) {
         $this->q = $values['q'] ?? null;
+        $this->externalId = $values['externalId'] ?? null;
         $this->level = $values['level'] ?? null;
         $this->givingStatus = $values['givingStatus'] ?? null;
         $this->sort = $values['sort'] ?? null;
+        $this->includeCustomFields = $values['includeCustomFields'] ?? null;
+        $this->customField = $values['customField'] ?? null;
+        $this->customFieldValue = $values['customFieldValue'] ?? null;
         $this->changedSince = $values['changedSince'] ?? null;
         $this->limit = $values['limit'] ?? null;
         $this->startingAfter = $values['startingAfter'] ?? null;

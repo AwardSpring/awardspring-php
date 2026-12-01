@@ -19,7 +19,7 @@ student's `id` from the Students endpoints) to scope to a single student. Return
 `404 student_not_found`, naming `user_id` in `param`, when the `user_id` is not
 a student at this institution.
 
-Assistant capability: `springiq_list_student_applications`. Required permission: Users (applies when called on behalf of a signed-in person).
+Assistant capability: `springiq_list_student_applications`. Required permission: Users (applies when called on behalf of a signed-in person). Required permission without `user_id`: Scholarships (applies when called on behalf of a signed-in person).
 </dd>
 </dl>
 </dd>
@@ -324,7 +324,7 @@ whole institution; narrow it with `user_id` (a student's `id` from the
 Students endpoints) to scope to a single student. Returns `404 student_not_found`,
 naming `user_id` in `param`, when the `user_id` is not a student at this institution.
 
-Assistant capability: `springiq_list_student_awards`. Required permission: Users (applies when called on behalf of a signed-in person).
+Assistant capability: `springiq_list_student_awards`. Required permission: Users (applies when called on behalf of a signed-in person). Required permission without `user_id`: Scholarships (applies when called on behalf of a signed-in person).
 </dd>
 </dl>
 </dd>
@@ -357,6 +357,101 @@ $client->awards->list(
 <dd>
 
 **$userId:** `?string` — Optional student scope (`?user_id=`): the student's `id` from the Students endpoints. Omit for a tenant-wide list.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$limit:** `?int` — Page size. Defaults to 25. Values outside 1–100 are clamped rather than rejected.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$startingAfter:** `?string` — Opaque cursor. Pass the `next_cursor` from the previous page to page forward. Send it or `ending_before`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$endingBefore:** `?string` — Opaque cursor. Pass the `previous_cursor` from the current page to page backward. Send it or `starting_after`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$include_:** `?string` — Optional extras to add to the response, comma-separated. `total_count` is the only supported value: it adds `total_count`, the number of records that match this request across all pages. The count is taken fresh at the moment of each request, so it can change while you page; ask for it on the first page. Without it, `total_count` is left out of the response. Asking or not never invalidates a cursor. Any other value returns `400 validation_failed`.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+## Campaigns
+<details><summary><code>$client-&gt;campaigns-&gt;list($request) -> ?CampaignListItemV1ListResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns the campaigns belonging to the institution your API key is issued for, archived ones included
+(`is_active` is false), in the standard list envelope (`object: "list"`, `has_more`,
+`next_cursor`, `previous_cursor`, `data`). Page forward by passing the returned
+`next_cursor` as `starting_after`. Filter with `?q=` (case-insensitive substring match on
+the campaign name).
+
+Assistant capability: `springiq_list_campaigns`. Required permission: Donors (applies when called on behalf of a signed-in person).
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->campaigns->list(
+    new ListCampaignsRequest([]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$q:** `?string` 
     
 </dd>
 </dl>
@@ -761,8 +856,8 @@ Gifts (`LoggedGift`) are not supported by this endpoint — they are recorded th
 
 **$activityDate:** `?string` 
 
-ISO 8601 date or date-time the activity occurred (or is scheduled for, when in the future). A full
-date is required — examples: `"2026-04-03"`, `"2026-04-03T10:00:00Z"`, `"2026-04-03T10:00:00-05:00"`.
+ISO 8601 date or date-time the activity occurred (or is scheduled for, when in the future). Optional:
+when left out, the activity is dated today in the tenant's time zone. A given date must be a full date — examples: `"2026-04-03"`, `"2026-04-03T10:00:00Z"`, `"2026-04-03T10:00:00-05:00"`.
 Time-of-day is optional. The date is interpreted in the tenant's configured time zone and persisted in UTC.
     
 </dd>
@@ -998,11 +1093,31 @@ Within a group, donors are listed by `id`, lowest first, so the order holds from
 page to the next. With `sort`, the search only decides which donors are listed and
 the sort decides their order.
 
-`sort`, `level`, `giving_status` and `q` work together. Send the same ones
-on every page: a cursor sent with a different `sort`, `level`, `giving_status`
-or `q` returns `400 invalid_cursor`. A search shorter than `2` characters, or an
+
+To find a donor by the ID your own files give them, send `external_id`. Only a donor whose
+`external_id` is exactly that value is listed, ignoring case and spaces around it, so `90006`
+does not find `900060`. A donor with no email is found the same way. More than one donor can share
+an External ID, so read every row.
+
+`sort`, `level`, `giving_status`, `q` and `external_id` work together. Send the
+same ones on every page: a cursor sent with a different `sort`, `level`, `giving_status`,
+`q` or `external_id` returns `400 invalid_cursor`. A search shorter than `2` characters, or an
 unknown `level`, `giving_status` or `sort`, returns `400 validation_failed`
 with `param` set to the parameter at fault.
+
+
+Send `include_custom_fields=true` to get each donor's answers to the school's donor custom fields in
+`custom_fields` on every row: the same fields and answers the donor's profile shows, with no value for a
+field the donor has not answered. Each field carries `name`, `kind`, `value` and
+`selected`; a field's `choices` are left off list rows and come with the donor's profile. Without it,
+rows carry no `custom_fields`. To list only donors with
+a given answer, send `custom_field` (the field's name, not case sensitive) and `custom_field_value`
+together: a text field matches ignoring case, a number field by its value (trailing zeros ignored), and a select field when the donor
+chose the option with that name. Date fields cannot be filtered. A name that no donor custom field has, or
+that more than one has, one of the two sent without the other, or a date field, returns
+`400 validation_failed` with `param` set to the parameter at fault. Both work with `q`,
+`sort`, `level` and `giving_status`; send the same ones on every page, and send
+`include_custom_fields` on every page to keep the answers on later pages.
 
 
 To keep a copy in sync, send `changed_since`, a time in UTC epoch seconds. The list then holds
@@ -1015,13 +1130,14 @@ with `archived: false` once restored. A donor removed since that time is listed 
 being a donor but keeps their account, for example when their Donor role is removed; their gifts are
 not removed with it. If that person becomes a donor again, the same `id` is listed again as a
 change, after its removal. A removed donor keeps no
-giving, so a list narrowed by `level` or `giving_status` leaves removals out: keep one
-sync with no other filter to learn of them. Every page carries `complete_up_to`, the same on
+giving or custom field answers, so a list narrowed by `level`, `giving_status` or
+`custom_field` leaves removals out: keep one `changed_since` sync with no other filter to
+learn of them. Every page carries `complete_up_to`, the same on
 every page of one walk; start the next sync from it. A donor may appear in two syncs in a row, but
 none is missed.
 
-`changed_since` works with `level` and `giving_status`. With `sort` or
-`q` it returns `400 validation_failed` with `param` naming the parameter it cannot
+`changed_since` works with `level`, `giving_status` and `custom_field`. With `sort`, `q` or
+`external_id` it returns `400 validation_failed` with `param` naming the parameter it cannot
 be combined with. A time in the future, or anything but a whole number of seconds, returns
 `400 validation_failed` with `param` set to `changed_since`. A cursor sent with a
 different `changed_since` returns `400 invalid_cursor`.
@@ -1075,6 +1191,20 @@ spaces taken out, so `janesmith` finds Jane Smith. Leave it out to list every do
 <dl>
 <dd>
 
+**$externalId:** `?string` 
+
+Only donors whose External ID is exactly this (`?external_id=`), ignoring case and spaces around it:
+`90006` finds a donor whose External ID is `90006` but not one whose External ID is
+`900060`. A donor with no email is found too. Works with `q`, `level`,
+`giving_status` and the custom field filter, and a donor must match all of them. Leave it out for
+every donor.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
 **$level:** `?string` 
 
 Only donors at these levels (`?level=`): `Annual`, `Mid`, `Major` or
@@ -1118,17 +1248,57 @@ The order to list donors in (`?sort=`): `name`, `last_contacted` or
 <dl>
 <dd>
 
+**$includeCustomFields:** `?bool` 
+
+Set `true` (`?include_custom_fields=true`) to return each donor's answers to the school's donor
+custom fields in `custom_fields` on every row, the same fields and answers the donor's profile shows. A
+donor with no answer to a field gets the field with no value. Leave it out, or send `false`, and the
+rows carry no `custom_fields`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$customField:** `?string` 
+
+Only donors whose answer to this donor custom field matches `custom_field_value`
+(`?custom_field=Favorite Sport&custom_field_value=Basketball`). The name is not case sensitive. A name
+no donor custom field has, or that more than one has, returns `400 validation_failed`, as does sending
+it without `custom_field_value`. Only text, number, single select and multiple select fields can be
+filtered. Leave it out for every donor.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$customFieldValue:** `?string` 
+
+The answer `custom_field` must equal. A text field matches ignoring case, a number field by value (trailing zeros ignored), and
+a select field when the donor chose the option with that name (any chosen option, for a multiple select).
+Sending it without `custom_field` returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
 **$changedSince:** `?int` 
 
 Only donors that changed at or after this time (`?changed_since=`), in UTC epoch seconds, such
 as `1767225600`. The list is then in the order the donors changed, oldest change first, and
 includes donors whose record was archived, marked `archived: true`. With no
-`level` or `giving_status`, it also lists each donor removed since that time, with only
-its `id`, `deleted` and `removed_at`, including a person who stops being a donor but
+`level`, `giving_status` or `custom_field`, it also lists each donor removed since that time,
+with only its `id`, `deleted` and `removed_at`, including a person who stops being a donor but
 keeps their account. Such a person who becomes a donor again is listed again, as a change after the
-removal, with the same `id`. Start the next sync from the list's
+removal, with the same `id`. A list narrowed by any of those filters leaves removals out, so a sync
+client keeps one `changed_since` sync with no other filter to learn of them. Start the next sync from the list's
 `complete_up_to`. A time in the future, or anything but a whole number of seconds, returns
-`400 validation_failed`. It cannot be combined with `q` or `sort`.
+`400 validation_failed`. It cannot be combined with `q`, `external_id` or `sort`.
     
 </dd>
 </dl>
@@ -1963,6 +2133,98 @@ $client->funds->list(
 </dl>
 </details>
 
+## Gift Imports
+<details><summary><code>$client-&gt;giftImports-&gt;list($request) -> ?GiftImportV1ListResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns one page at a time, the most recent import first. Each import has its `id`, when it was run
+(`created_at`, UTC epoch seconds), who ran it (`ran_by_name`), how many gifts it created
+(`gifts_created`) and how many of those already count as acknowledged
+(`gifts_acknowledged`): the gift, or another line of the same payment, has an acknowledgement sent or recorded. Pledges the import created are not counted, and a gift that was deleted is not.
+
+
+Only imports run after gifts began recording the import that created them are listed: the gifts an older
+import created carry no link to it, so that import does not appear. An import that is still running is not
+listed until it finishes.
+
+
+Assistant capability: `springiq_list_gift_imports`. Required permission: Donors (applies when called on behalf of a signed-in person).
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->giftImports->list(
+    new ListGiftImportsRequest([]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$limit:** `?int` — Page size. Defaults to 25. Values outside 1–100 are clamped rather than rejected.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$startingAfter:** `?string` — Opaque cursor. Pass the `next_cursor` from the previous page to page forward. Send it or `ending_before`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$endingBefore:** `?string` — Opaque cursor. Pass the `previous_cursor` from the current page to page backward. Send it or `starting_after`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$include_:** `?string` — Optional extras to add to the response, comma-separated. `total_count` is the only supported value: it adds `total_count`, the number of records that match this request across all pages. The count is taken fresh at the moment of each request, so it can change while you page; ask for it on the first page. Without it, `total_count` is left out of the response. Asking or not never invalidates a cursor. Any other value returns `400 validation_failed`.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 ## Gifts
 <details><summary><code>$client-&gt;gifts-&gt;list($request) -> ?GiftV1ListResponse</code></summary>
 <dl>
@@ -1989,9 +2251,13 @@ Sort by gift `date` with `sort`: `date_desc` lists the newest gift date first an
 to the next: the most recently recorded first for `date_desc`, the earliest recorded first
 for `date_asc`.
 
-`sort`, `donor_id`, `type` and `q` work together. Send the same ones on every
-page: a cursor sent with a different `sort`, `donor_id`, `type` or `q` returns
-`400 invalid_cursor`. An unknown `sort` returns `400 validation_failed` with
+`sort`, `donor_id`, `campaign_id`, `custom_field`, `custom_field_value`, `type` and `q` work together. Send the same ones on every
+page: a cursor sent with a different `sort`, `donor_id`, `campaign_id`, `custom_field`, `custom_field_value`, `type` or `q` returns
+`400 invalid_cursor`. `campaign_id` lists only the gifts and pledges recorded to that campaign, and returns
+`404 campaign_not_found` when it is not one of this institution's campaigns. `include_custom_fields=true` adds `custom_fields` to every gift and pledge: each of the institution's gift
+custom fields that applies to the record, with the record's answer or no value. `custom_field` with `custom_field_value` lists only
+the gifts and pledges whose answer to that field matches, ignoring case; a name that is not exactly one gift custom field, or one sent without the
+other, returns `400 validation_failed` naming the parameter. An unknown `sort` returns `400 validation_failed` with
 `param` set to `sort`.
 
 
@@ -2008,7 +2274,7 @@ list, and a list with neither filter never lists it removed. Every page carries 
 page of one walk; start the next sync from it. A gift may appear in two syncs in a row, but none is
 missed.
 
-`changed_since` works with `donor_id` and `type`. With `sort` or `q` it
+`changed_since` works with `donor_id` and `type`. With `sort`, `q`, `campaign_id` or `custom_field` it
 returns `400 validation_failed` with `param` naming the parameter it cannot be combined
 with. A time in the future, or anything but a whole number of seconds, returns
 `400 validation_failed` with `param` set to `changed_since`. A cursor sent with a
@@ -2055,6 +2321,58 @@ $client->gifts->list(
 <dl>
 <dd>
 
+**$campaignId:** `?string` 
+
+Optional campaign scope (`?campaign_id=`): a campaign's stored ID, as the campaigns list returns it. Lists only the
+gifts and pledges recorded to that campaign. An ID that is not one of this institution's campaigns returns
+`404 campaign_not_found`. It cannot be combined with `changed_since`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$includeCustomFields:** `?bool` 
+
+Set `true` (`?include_custom_fields=true`) to return the answers to the school's gift custom fields in
+`custom_fields` on every gift and pledge: each field that applies to the record's kind, with its answer, or no
+value when it has none. Leave it out, or send `false`, and the rows carry no `custom_fields`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$customField:** `?string` 
+
+Only gifts and pledges whose answer to this gift custom field matches `custom_field_value`
+(`?custom_field=Sport&custom_field_value=Basketball`). The name is not case sensitive. A name no gift custom field
+has, or that more than one has, returns `400 validation_failed` with `param` set to `custom_field`. Sending
+it without `custom_field_value` returns `400 validation_failed` with `param` set to
+`custom_field_value`. Only text, number, date, single select and multiple select fields can be filtered. It cannot
+be combined with `changed_since`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$customFieldValue:** `?string` 
+
+The answer `custom_field` must equal. A text field matches ignoring case, a number field by its number with
+trailing zeros ignored (`42` finds 42, 42.0 and 42.00), a date field written `yyyy-MM-dd` or `yyyyMMdd`,
+and a select field when the chosen option has that name. Sending it without `custom_field` returns
+`400 validation_failed` with `param` set to `custom_field`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
 **$type:** `?string` — Record-type filter (`?type=`): `gift` or `pledge`. Omit for both.
     
 </dd>
@@ -2092,7 +2410,7 @@ first. With no `type`, it also lists each gift or pledge removed since that time
 `donor_id` or `type`, a gift or pledge that moved to another donor or switched between gift
 and pledge is listed that way too, at the time it changed, unless it matches the list again. Start the
 next sync from the list's `complete_up_to`. A time in the future, or anything but a whole number
-of seconds, returns `400 validation_failed`. It cannot be combined with `q` or `sort`.
+of seconds, returns `400 validation_failed`. It cannot be combined with `q`, `sort`, `custom_field` or `campaign_id`.
     
 </dd>
 </dl>
@@ -3409,6 +3727,142 @@ institution returns `404 assignment_job_not_found`.
 </dl>
 </details>
 
+<details><summary><code>$client-&gt;reviewerAssignments-&gt;listProgress($request) -> ?ReviewProgressV1ListResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns one row per review group, in the standard list envelope. Each row names the group and its award cycle
+and lists its reviewers; each reviewer has `reviews_completed` and `reviews_assigned`, equal to the
+Reviewer Assignment tab's Completed and Assigned for that group and panel. A reviewer in the group with
+nothing assigned is listed with 0 of 0. On a group with two panels a reviewer is listed once per panel, with
+`panel` set to `1` or `2`; `panel` is null on a group with one panel.
+
+
+With no filter, lists every review group in the current award cycle. Send `award_cycle_id` to list
+another cycle. Name one group by `review_group_id`, its stored ID, or by `review_group_name`,
+optionally with `award_cycle_id` to say which cycle's group is meant. A group that does not exist at
+your institution, including one from another institution, returns `404 review_group_not_found`, and so
+does a name that fits no group. A name that fits more than one group returns `400 validation_failed`
+naming each. Send `behind_only=true` to list only reviewers who have finished fewer reviews than they
+were given; a group with no such reviewer is still listed, with no reviewers. Send the same filters on every
+page: they are recorded in the cursor, and a page request whose filters do not match the cursor's is
+refused.
+
+
+Assistant capability: `springiq_get_review_progress`.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->reviewerAssignments->listProgress(
+    new ListProgressReviewerAssignmentsRequest([]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$reviewGroupId:** `?string` — Optional: one review group by its stored ID (`?review_group_id=`).
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$reviewGroupName:** `?string` 
+
+Optional, instead of `review_group_id`: one review group by name (`?review_group_name=`), matched
+whole and ignoring case, or else as part of a name.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$awardCycleId:** `?string` 
+
+Optional (`?award_cycle_id=`): the award cycle whose groups to list, or with `review_group_name`
+the cycle to look for the name in. Leave it out to list the current award cycle's groups.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$behindOnly:** `?bool` — Optional (`?behind_only=true`): list only reviewers who have finished fewer reviews than they were given.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$limit:** `?int` — Page size. Defaults to 25. Values outside 1–100 are clamped rather than rejected.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$startingAfter:** `?string` — Opaque cursor. Pass the `next_cursor` from the previous page to page forward. Send it or `ending_before`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$endingBefore:** `?string` — Opaque cursor. Pass the `previous_cursor` from the current page to page backward. Send it or `starting_after`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$include_:** `?string` — Optional extras to add to the response, comma-separated. `total_count` is the only supported value: it adds `total_count`, the number of records that match this request across all pages. The count is taken fresh at the moment of each request, so it can change while you page; ask for it on the first page. Without it, `total_count` is left out of the response. Asking or not never invalidates a cursor. Any other value returns `400 validation_failed`.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 ## Reviewers
 <details><summary><code>$client-&gt;reviewers-&gt;create($request) -> ?ReviewerV1</code></summary>
 <dl>
@@ -3522,6 +3976,185 @@ the reviewer role is added to that account instead of making a second one. Any o
 </details>
 
 ## Scholarships
+<details><summary><code>$client-&gt;scholarships-&gt;getQualifiedStudents($scholarshipId, $request) -> ?QualifiedStudentV1ListResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns one page of students in the standard list envelope, each with their stored ID and name. `total_count`
+is always present: the number of students across every page. A student is listed when the saved match result for
+the scholarship is Qualified and the student has no live application to it (applied, awarded or denied); a student
+who withdrew is listed again. Archived and inactive accounts are left out. The result is read in the
+scholarship's own award cycle, which `GET /api/v1/scholarships/{scholarshipId}` names.
+
+
+Returns `404 scholarship_not_found`, naming `scholarship_id` in `param`, for a scholarship the
+institution does not have. When called on behalf of a signed-in person, a scholarship outside their departments
+answers the same way, and the person needs both the Scholarships and Users permissions.
+
+
+Assistant capability: `springiq_get_scholarship_qualified_students`. Required permission: Scholarships (applies when called on behalf of a signed-in person).
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->scholarships->getQualifiedStudents(
+    'scholarshipId',
+    new GetQualifiedStudentsScholarshipsRequest([]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$scholarshipId:** `string` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$limit:** `?int` — Page size. Defaults to 25. Values outside 1–100 are clamped rather than rejected.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$startingAfter:** `?string` — Opaque cursor. Pass the `next_cursor` from the previous page to page forward. Send it or `ending_before`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$endingBefore:** `?string` — Opaque cursor. Pass the `previous_cursor` from the current page to page backward. Send it or `starting_after`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$include_:** `?string` — Optional extras to add to the response, comma-separated. `total_count` is the only supported value: it adds `total_count`, the number of records that match this request across all pages. The count is taken fresh at the moment of each request, so it can change while you page; ask for it on the first page. Without it, `total_count` is left out of the response. Asking or not never invalidates a cursor. Any other value returns `400 validation_failed`.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>$client-&gt;scholarships-&gt;listReviewResults($scholarshipId, $request) -> ?ScholarshipReviewResultV1ListResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Ranks the scholarship's Applied, Awarded and Denied applications by score, highest first, ties by last name,
+the order and numbers of the Award & Deny grid sorted by Score. Each row has the applicant, the
+application's `application_status`, and the score; an applicant with no score yet has
+`score` null and is listed last. On a scholarship whose review group has two panels, rows also carry the
+panel 2 score. Saved Award & Deny filters are not applied.
+
+<b>This is the top N and has no next page.</b>`limit` is the number of applicants to list, 25 by
+default and capped at 100: a larger value is read as 100. `has_more` is always `false` and no
+cursor is given; `total_count` is how many applicants are ranked in all. A scholarship that does not
+exist at your institution, including one from another institution, or one outside the departments of a
+department-limited person, returns `404 scholarship_not_found`.
+
+
+Assistant capability: `springiq_list_review_results`. Required permission: Scholarships (applies when called on behalf of a signed-in person).
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->scholarships->listReviewResults(
+    'scholarshipId',
+    new ListReviewResultsScholarshipsRequest([]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$scholarshipId:** `string` — The scholarship's stored ID.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$limit:** `?int` — How many top applicants to list (`?limit=`). Defaults to 25 and is capped at 100.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>$client-&gt;scholarships-&gt;list($request) -> ?ScholarshipListItemV1ListResponse</code></summary>
 <dl>
 <dd>
@@ -4433,7 +5066,414 @@ $client->scholarships->listAwardedStudents(
 </dl>
 </details>
 
+## Student Imports
+<details><summary><code>$client-&gt;studentImports-&gt;create($request) -> ?StudentImportV1</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Send the file as a multipart form with one field, `file`, holding a `.csv`. The import uses the
+column mapping your institution saved on the Import page, so the file's header row must match it: a column
+the mapping expects but the file lacks, or a column the file has that the mapping does not know, is turned
+down at once with `400 validation_failed` naming each column, and nothing is stored. A column the mapping
+marks as ignored may be left out of the file, and is not turned down when it is present.
+
+
+The answer is `202` with a `student_import` as soon as the file is accepted; the import runs in the
+background. Read it with `GET /api/v1/student-imports/{importId}` and wait at least its
+`suggested_wait_seconds` between reads. The Import page lists the import as started by API.
+
+
+An empty file, a file that is not a `.csv` and a file that cannot be read are turned down with
+`400 validation_failed` saying which. A file over the size limit is turned down with `413`, and the
+message states the limit. If an import is already running for your institution the answer is
+`409 student_import_in_progress` and no second import starts.
+
+
+Send an `Idempotency-Key` header so a retry returns the first import instead of starting another. Send
+`dry_run` to run every check without storing or starting anything; the answer then has a null `id`.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->studentImports->create(
+    new CreateStudentImportsRequest([
+        'file' => File::createFromString("example_file", "example_file"),
+    ]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>$client-&gt;studentImports-&gt;get($importId) -> ?StudentImportV1</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns the import's status and the same counts the Import page shows. While it is `queued` or
+`running` the answer carries `suggested_wait_seconds`, how long to wait before reading it again.
+Once it is `finished` or `failed` it carries `finished_at`. Only an import started through the
+API can be read; any other ID, including another institution's, returns `404 student_import_not_found`.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->studentImports->get(
+    'importId',
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$importId:** `string` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>$client-&gt;studentImports-&gt;listProblems($request) -> ?StudentImportProblemV1ListResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns the rows of the import's file that did not import, a page at a time in the standard list envelope,
+with the same wording the Import page and its download show. `import_id` is required. A row that failed
+because its email belongs to an existing account with no student ID is `email_conflict`; any other is `other`,
+including a row whose email belongs to an account that has a different student ID. When the
+whole import failed, its reason is the import's `failure_reason`. Send the same `import_id` on every
+page: it is recorded in the cursor. An ID that names no import of yours returns
+`404 student_import_not_found`.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->studentImports->listProblems(
+    new ListProblemsStudentImportsRequest([]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$importId:** `?string` 
+
+Required. The import's stored ID (`?import_id=`). An ID that names no import of yours returns
+`404 student_import_not_found`. Send the same `import_id` on every page: it is recorded in the cursor.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$limit:** `?int` — Page size. Defaults to 25. Values outside 1–100 are clamped rather than rejected.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$startingAfter:** `?string` — Opaque cursor. Pass the `next_cursor` from the previous page to page forward. Send it or `ending_before`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$endingBefore:** `?string` — Opaque cursor. Pass the `previous_cursor` from the current page to page backward. Send it or `starting_after`, never both: a request with both returns `400 validation_failed`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$include_:** `?string` — Optional extras to add to the response, comma-separated. `total_count` is the only supported value: it adds `total_count`, the number of records that match this request across all pages. The count is taken fresh at the moment of each request, so it can change while you page; ask for it on the first page. Without it, `total_count` is left out of the response. Asking or not never invalidates a cursor. Any other value returns `400 validation_failed`.
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 ## Students
+<details><summary><code>$client-&gt;students-&gt;getQualifications($id, $request) -> ?StudentQualificationsV1</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns one entry per award cycle, each with one result per scholarship. `verdict` is `qualified`,
+`not_qualified` or `not_checked_yet`, and it is the result the last matching run saved: the same
+answer the student profile gives. For a `not_qualified` scholarship, `missed_rules` lists the
+qualifications the student misses today, each with its group, the rule as the scholarship words it, and what
+the student answered. A student qualifies by meeting every rule of any one group. `note` explains a
+verdict the rules do not explain, for example answers that changed after the last matching run.
+
+
+Without `award_cycle_id` every open award cycle answers; with it, only that cycle. When called on behalf of
+a signed-in person with limited departments, a scholarship outside those departments is left out and
+`scholarships_left_out` counts them. Returns `404 student_not_found`, naming `id` in `param`,
+if no such student belongs to this institution, and `404 award_cycle_not_found` for an award cycle it does
+not have.
+
+`verdict` keeps only scholarships with that result: `qualified` or `not_qualified`; leave it out
+for every scholarship. `scholarship_id` keeps only that one scholarship. Both can be sent together.
+A scholarship that is missing, or outside the caller's departments, returns `404 scholarship_not_found`,
+naming `scholarship_id` in `param`; any other `verdict` returns `400 validation_failed`.
+`scholarships_left_out` still counts every scholarship hidden by departments, whatever the filters.
+
+
+Assistant capability: `springiq_get_student_qualifications`. Required permission: Users (applies when called on behalf of a signed-in person).
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->students->getQualifications(
+    'id',
+    new GetQualificationsStudentsRequest([]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$id:** `string` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$awardCycleId:** `?string` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$verdict:** `?string` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$scholarshipId:** `?string` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>$client-&gt;students-&gt;getAnswers($id, $request) -> ?StudentAnswersV1</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+`q` is required: a word or phrase from the question, matched ignoring case, for example `GPA`.
+            Returns one entry per award cycle with the matching questions, each worded as that cycle's application words
+            it, and the student's `answer`, or `null` when the student has not answered. `answers` is empty
+            for a cycle in which no question matched. Only the general application's questions are searched.
+            
+
+            Without `award_cycle_id` every open award cycle answers; with it, only that cycle. Leaving out `q`
+            returns `400 validation_failed`. Returns `404 student_not_found`, naming `id` in `param`, if
+            no such student belongs to this institution.
+            
+
+Assistant capability: `springiq_get_student_answers`. Required permission: Users (applies when called on behalf of a signed-in person).
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```php
+$client->students->getAnswers(
+    'id',
+    new GetAnswersStudentsRequest([
+        'q' => 'q',
+    ]),
+);
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**$id:** `string` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$q:** `string` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$awardCycleId:** `?string` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>$client-&gt;students-&gt;list($request) -> ?StudentV1ListResponse</code></summary>
 <dl>
 <dd>

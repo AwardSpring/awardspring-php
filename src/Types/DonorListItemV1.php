@@ -4,6 +4,7 @@ namespace Awardspring\Types;
 
 use Awardspring\Core\Json\JsonSerializableType;
 use Awardspring\Core\Json\JsonProperty;
+use Awardspring\Core\Types\ArrayType;
 
 class DonorListItemV1 extends JsonSerializableType
 {
@@ -51,6 +52,15 @@ class DonorListItemV1 extends JsonSerializableType
      */
     #[JsonProperty('phone')]
     public ?string $phone;
+
+    /**
+     * The donor's External ID, the ID the institution gives the donor in its own files and shows as External
+     * System ID on the donor's page. Null when the donor has none.
+     *
+     * @var ?string $externalId
+     */
+    #[JsonProperty('external_id')]
+    public ?string $externalId;
 
     /**
      * Whether this is an individual donor or a donor organization: `Individual` or
@@ -141,6 +151,18 @@ class DonorListItemV1 extends JsonSerializableType
     public ?int $lastChangedAt;
 
     /**
+     * Present only when the list was requested with `include_custom_fields=true`: the institution's donor
+     * custom fields that apply to this kind of donor (individual or organization), in the order the institution
+     * lists them, each with this donor's answer, as the donor's profile shows them. A field the donor has not
+     * answered is included with no answer. Each field carries `name`, `kind`, `value` and
+     * `selected` but not `choices`: the donor's profile lists a field's choices. Otherwise the key is omitted.
+     *
+     * @var ?array<DonorCustomFieldV1> $customFields
+     */
+    #[JsonProperty('custom_fields'), ArrayType([DonorCustomFieldV1::class])]
+    public ?array $customFields;
+
+    /**
      * Present, and `true`, only on a donor that was removed. Removed donors appear only in a donors
      * list requested with `changed_since`, and carry only `object`, `id`, `deleted`
      * and `removed_at`. Otherwise the key is omitted.
@@ -168,6 +190,7 @@ class DonorListItemV1 extends JsonSerializableType
      *   email?: ?string,
      *   organization?: ?string,
      *   phone?: ?string,
+     *   externalId?: ?string,
      *   role?: ?value-of<DonorListItemV1Role>,
      *   archived?: ?bool,
      *   level?: ?value-of<DonorListItemV1Level>,
@@ -175,6 +198,7 @@ class DonorListItemV1 extends JsonSerializableType
      *   lifetimeGiving?: ?float,
      *   givingStatus?: ?value-of<DonorListItemV1GivingStatus>,
      *   lastChangedAt?: ?int,
+     *   customFields?: ?array<DonorCustomFieldV1>,
      *   deleted?: ?bool,
      *   removedAt?: ?int,
      * } $values
@@ -189,6 +213,7 @@ class DonorListItemV1 extends JsonSerializableType
         $this->email = $values['email'] ?? null;
         $this->organization = $values['organization'] ?? null;
         $this->phone = $values['phone'] ?? null;
+        $this->externalId = $values['externalId'] ?? null;
         $this->role = $values['role'] ?? null;
         $this->archived = $values['archived'] ?? null;
         $this->level = $values['level'] ?? null;
@@ -196,6 +221,7 @@ class DonorListItemV1 extends JsonSerializableType
         $this->lifetimeGiving = $values['lifetimeGiving'] ?? null;
         $this->givingStatus = $values['givingStatus'] ?? null;
         $this->lastChangedAt = $values['lastChangedAt'] ?? null;
+        $this->customFields = $values['customFields'] ?? null;
         $this->deleted = $values['deleted'] ?? null;
         $this->removedAt = $values['removedAt'] ?? null;
     }

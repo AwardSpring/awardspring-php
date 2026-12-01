@@ -107,11 +107,31 @@ class DonorsClient
      * page to the next. With `sort`, the search only decides which donors are listed and
      * the sort decides their order.
      *
-     * `sort`, `level`, `giving_status` and `q` work together. Send the same ones
-     * on every page: a cursor sent with a different `sort`, `level`, `giving_status`
-     * or `q` returns `400 invalid_cursor`. A search shorter than `2` characters, or an
+     *
+     * To find a donor by the ID your own files give them, send `external_id`. Only a donor whose
+     * `external_id` is exactly that value is listed, ignoring case and spaces around it, so `90006`
+     * does not find `900060`. A donor with no email is found the same way. More than one donor can share
+     * an External ID, so read every row.
+     *
+     * `sort`, `level`, `giving_status`, `q` and `external_id` work together. Send the
+     * same ones on every page: a cursor sent with a different `sort`, `level`, `giving_status`,
+     * `q` or `external_id` returns `400 invalid_cursor`. A search shorter than `2` characters, or an
      * unknown `level`, `giving_status` or `sort`, returns `400 validation_failed`
      * with `param` set to the parameter at fault.
+     *
+     *
+     * Send `include_custom_fields=true` to get each donor's answers to the school's donor custom fields in
+     * `custom_fields` on every row: the same fields and answers the donor's profile shows, with no value for a
+     * field the donor has not answered. Each field carries `name`, `kind`, `value` and
+     * `selected`; a field's `choices` are left off list rows and come with the donor's profile. Without it,
+     * rows carry no `custom_fields`. To list only donors with
+     * a given answer, send `custom_field` (the field's name, not case sensitive) and `custom_field_value`
+     * together: a text field matches ignoring case, a number field by its value (trailing zeros ignored), and a select field when the donor
+     * chose the option with that name. Date fields cannot be filtered. A name that no donor custom field has, or
+     * that more than one has, one of the two sent without the other, or a date field, returns
+     * `400 validation_failed` with `param` set to the parameter at fault. Both work with `q`,
+     * `sort`, `level` and `giving_status`; send the same ones on every page, and send
+     * `include_custom_fields` on every page to keep the answers on later pages.
      *
      *
      * To keep a copy in sync, send `changed_since`, a time in UTC epoch seconds. The list then holds
@@ -124,13 +144,14 @@ class DonorsClient
      * being a donor but keeps their account, for example when their Donor role is removed; their gifts are
      * not removed with it. If that person becomes a donor again, the same `id` is listed again as a
      * change, after its removal. A removed donor keeps no
-     * giving, so a list narrowed by `level` or `giving_status` leaves removals out: keep one
-     * sync with no other filter to learn of them. Every page carries `complete_up_to`, the same on
+     * giving or custom field answers, so a list narrowed by `level`, `giving_status` or
+     * `custom_field` leaves removals out: keep one `changed_since` sync with no other filter to
+     * learn of them. Every page carries `complete_up_to`, the same on
      * every page of one walk; start the next sync from it. A donor may appear in two syncs in a row, but
      * none is missed.
      *
-     * `changed_since` works with `level` and `giving_status`. With `sort` or
-     * `q` it returns `400 validation_failed` with `param` naming the parameter it cannot
+     * `changed_since` works with `level`, `giving_status` and `custom_field`. With `sort`, `q` or
+     * `external_id` it returns `400 validation_failed` with `param` naming the parameter it cannot
      * be combined with. A time in the future, or anything but a whole number of seconds, returns
      * `400 validation_failed` with `param` set to `changed_since`. A cursor sent with a
      * different `changed_since` returns `400 invalid_cursor`.
@@ -467,11 +488,31 @@ class DonorsClient
      * page to the next. With `sort`, the search only decides which donors are listed and
      * the sort decides their order.
      *
-     * `sort`, `level`, `giving_status` and `q` work together. Send the same ones
-     * on every page: a cursor sent with a different `sort`, `level`, `giving_status`
-     * or `q` returns `400 invalid_cursor`. A search shorter than `2` characters, or an
+     *
+     * To find a donor by the ID your own files give them, send `external_id`. Only a donor whose
+     * `external_id` is exactly that value is listed, ignoring case and spaces around it, so `90006`
+     * does not find `900060`. A donor with no email is found the same way. More than one donor can share
+     * an External ID, so read every row.
+     *
+     * `sort`, `level`, `giving_status`, `q` and `external_id` work together. Send the
+     * same ones on every page: a cursor sent with a different `sort`, `level`, `giving_status`,
+     * `q` or `external_id` returns `400 invalid_cursor`. A search shorter than `2` characters, or an
      * unknown `level`, `giving_status` or `sort`, returns `400 validation_failed`
      * with `param` set to the parameter at fault.
+     *
+     *
+     * Send `include_custom_fields=true` to get each donor's answers to the school's donor custom fields in
+     * `custom_fields` on every row: the same fields and answers the donor's profile shows, with no value for a
+     * field the donor has not answered. Each field carries `name`, `kind`, `value` and
+     * `selected`; a field's `choices` are left off list rows and come with the donor's profile. Without it,
+     * rows carry no `custom_fields`. To list only donors with
+     * a given answer, send `custom_field` (the field's name, not case sensitive) and `custom_field_value`
+     * together: a text field matches ignoring case, a number field by its value (trailing zeros ignored), and a select field when the donor
+     * chose the option with that name. Date fields cannot be filtered. A name that no donor custom field has, or
+     * that more than one has, one of the two sent without the other, or a date field, returns
+     * `400 validation_failed` with `param` set to the parameter at fault. Both work with `q`,
+     * `sort`, `level` and `giving_status`; send the same ones on every page, and send
+     * `include_custom_fields` on every page to keep the answers on later pages.
      *
      *
      * To keep a copy in sync, send `changed_since`, a time in UTC epoch seconds. The list then holds
@@ -484,13 +525,14 @@ class DonorsClient
      * being a donor but keeps their account, for example when their Donor role is removed; their gifts are
      * not removed with it. If that person becomes a donor again, the same `id` is listed again as a
      * change, after its removal. A removed donor keeps no
-     * giving, so a list narrowed by `level` or `giving_status` leaves removals out: keep one
-     * sync with no other filter to learn of them. Every page carries `complete_up_to`, the same on
+     * giving or custom field answers, so a list narrowed by `level`, `giving_status` or
+     * `custom_field` leaves removals out: keep one `changed_since` sync with no other filter to
+     * learn of them. Every page carries `complete_up_to`, the same on
      * every page of one walk; start the next sync from it. A donor may appear in two syncs in a row, but
      * none is missed.
      *
-     * `changed_since` works with `level` and `giving_status`. With `sort` or
-     * `q` it returns `400 validation_failed` with `param` naming the parameter it cannot
+     * `changed_since` works with `level`, `giving_status` and `custom_field`. With `sort`, `q` or
+     * `external_id` it returns `400 validation_failed` with `param` naming the parameter it cannot
      * be combined with. A time in the future, or anything but a whole number of seconds, returns
      * `400 validation_failed` with `param` set to `changed_since`. A cursor sent with a
      * different `changed_since` returns `400 invalid_cursor`.
@@ -518,6 +560,9 @@ class DonorsClient
         if ($request->q != null) {
             $query['q'] = $request->q;
         }
+        if ($request->externalId != null) {
+            $query['external_id'] = $request->externalId;
+        }
         if ($request->level != null) {
             $query['level'] = $request->level;
         }
@@ -526,6 +571,15 @@ class DonorsClient
         }
         if ($request->sort != null) {
             $query['sort'] = $request->sort;
+        }
+        if ($request->includeCustomFields != null) {
+            $query['include_custom_fields'] = $request->includeCustomFields;
+        }
+        if ($request->customField != null) {
+            $query['custom_field'] = $request->customField;
+        }
+        if ($request->customFieldValue != null) {
+            $query['custom_field_value'] = $request->customFieldValue;
         }
         if ($request->changedSince != null) {
             $query['changed_since'] = $request->changedSince;

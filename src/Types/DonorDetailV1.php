@@ -55,6 +55,26 @@ class DonorDetailV1 extends JsonSerializableType
     public ?array $emailOptOuts;
 
     /**
+     * The donor's additional emails, the ones listed under the main email on the donor's Contact card, each with
+     * its type, in the card's order. Empty when the donor has none, and empty when the donor's contact details are
+     * hidden from the person reading.
+     *
+     * @var ?array<DonorAdditionalEmailV1> $additionalEmails
+     */
+    #[JsonProperty('additional_emails'), ArrayType([DonorAdditionalEmailV1::class])]
+    public ?array $additionalEmails;
+
+    /**
+     * The donor's links to other donors, as the donor's page lists them on this donor's side, each with the other
+     * donor's id, name and type. Empty when the donor has none. Older free-text relationships that are not
+     * linked to another donor are not included.
+     *
+     * @var ?array<DonorRelationshipV1> $relationships
+     */
+    #[JsonProperty('relationships'), ArrayType([DonorRelationshipV1::class])]
+    public ?array $relationships;
+
+    /**
      * The donor's stored ID: 9 characters, sent exactly as stored. A dry-run create returns
      * `null`, because no donor was saved.
      *
@@ -86,6 +106,15 @@ class DonorDetailV1 extends JsonSerializableType
      */
     #[JsonProperty('phone')]
     public ?string $phone;
+
+    /**
+     * The donor's External ID, the ID the institution gives the donor in its own files and shows as External
+     * System ID on the donor's page. Null when the donor has none.
+     *
+     * @var ?string $externalId
+     */
+    #[JsonProperty('external_id')]
+    public ?string $externalId;
 
     /**
      * Whether this is an individual donor or a donor organization: `Individual` or
@@ -298,11 +327,14 @@ class DonorDetailV1 extends JsonSerializableType
      *   tags?: ?array<string>,
      *   customFields?: ?array<DonorCustomFieldV1>,
      *   emailOptOuts?: ?array<string>,
+     *   additionalEmails?: ?array<DonorAdditionalEmailV1>,
+     *   relationships?: ?array<DonorRelationshipV1>,
      *   id?: ?string,
      *   firstName?: ?string,
      *   lastName?: ?string,
      *   email?: ?string,
      *   phone?: ?string,
+     *   externalId?: ?string,
      *   role?: ?value-of<DonorDetailV1Role>,
      *   archived?: ?bool,
      *   dateOfBirth?: ?int,
@@ -344,11 +376,14 @@ class DonorDetailV1 extends JsonSerializableType
         $this->tags = $values['tags'] ?? null;
         $this->customFields = $values['customFields'] ?? null;
         $this->emailOptOuts = $values['emailOptOuts'] ?? null;
+        $this->additionalEmails = $values['additionalEmails'] ?? null;
+        $this->relationships = $values['relationships'] ?? null;
         $this->id = $values['id'] ?? null;
         $this->firstName = $values['firstName'] ?? null;
         $this->lastName = $values['lastName'] ?? null;
         $this->email = $values['email'] ?? null;
         $this->phone = $values['phone'] ?? null;
+        $this->externalId = $values['externalId'] ?? null;
         $this->role = $values['role'] ?? null;
         $this->archived = $values['archived'] ?? null;
         $this->dateOfBirth = $values['dateOfBirth'] ?? null;

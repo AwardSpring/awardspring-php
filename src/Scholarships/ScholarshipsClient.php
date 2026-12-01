@@ -4,13 +4,13 @@ namespace Awardspring\Scholarships;
 
 use Psr\Http\Client\ClientInterface;
 use Awardspring\Core\Client\RawClient;
-use Awardspring\Scholarships\Requests\ListScholarshipsRequest;
+use Awardspring\Scholarships\Requests\GetQualifiedStudentsScholarshipsRequest;
 use Awardspring\Core\Pagination\Pager;
-use Awardspring\Types\ScholarshipListItemV1;
+use Awardspring\Types\QualifiedStudentV1;
 use Awardspring\Core\Pagination\CursorPager;
-use Awardspring\Types\ScholarshipListItemV1ListResponse;
-use Awardspring\Scholarships\Requests\CreateScholarshipV1Request;
-use Awardspring\Types\CreateScholarshipV1Response;
+use Awardspring\Types\QualifiedStudentV1ListResponse;
+use Awardspring\Scholarships\Requests\ListReviewResultsScholarshipsRequest;
+use Awardspring\Types\ScholarshipReviewResultV1ListResponse;
 use Awardspring\Exceptions\AwardspringException;
 use Awardspring\Exceptions\AwardspringApiException;
 use Awardspring\Core\Json\JsonApiRequest;
@@ -18,6 +18,11 @@ use Awardspring\Environments;
 use Awardspring\Core\Client\HttpMethod;
 use JsonException;
 use Psr\Http\Client\ClientExceptionInterface;
+use Awardspring\Scholarships\Requests\ListScholarshipsRequest;
+use Awardspring\Types\ScholarshipListItemV1;
+use Awardspring\Types\ScholarshipListItemV1ListResponse;
+use Awardspring\Scholarships\Requests\CreateScholarshipV1Request;
+use Awardspring\Types\CreateScholarshipV1Response;
 use Awardspring\Types\ScholarshipV1;
 use Awardspring\Scholarships\Requests\UpdateScholarshipV1Request;
 use Awardspring\Scholarships\Requests\ListAvailableDollarsScholarshipsRequest;
@@ -62,6 +67,131 @@ class ScholarshipsClient
     ) {
         $this->client = $client;
         $this->options = $options ?? [];
+    }
+
+    /**
+     * Returns one page of students in the standard list envelope, each with their stored ID and name. `total_count`
+     * is always present: the number of students across every page. A student is listed when the saved match result for
+     * the scholarship is Qualified and the student has no live application to it (applied, awarded or denied); a student
+     * who withdrew is listed again. Archived and inactive accounts are left out. The result is read in the
+     * scholarship's own award cycle, which `GET /api/v1/scholarships/{scholarshipId}` names.
+     *
+     *
+     * Returns `404 scholarship_not_found`, naming `scholarship_id` in `param`, for a scholarship the
+     * institution does not have. When called on behalf of a signed-in person, a scholarship outside their departments
+     * answers the same way, and the person needs both the Scholarships and Users permissions.
+     *
+     *
+     * Assistant capability: `springiq_get_scholarship_qualified_students`. Required permission: Scholarships (applies when called on behalf of a signed-in person).
+     *
+     * Example:
+     * ```php
+     * $client->scholarships->getQualifiedStudents(
+     *     'scholarshipId',
+     *     new GetQualifiedStudentsScholarshipsRequest([]),
+     * );
+     * ```
+     *
+     * @param string $scholarshipId
+     * @param GetQualifiedStudentsScholarshipsRequest $request
+     * @param ?array{
+     *   baseUrl?: string,
+     *   maxRetries?: int,
+     *   timeout?: float,
+     *   headers?: array<string, string>,
+     *   queryParameters?: array<string, mixed>,
+     *   bodyProperties?: array<string, mixed>,
+     * } $options
+     * @return Pager<QualifiedStudentV1>
+     */
+    public function getQualifiedStudents(string $scholarshipId, GetQualifiedStudentsScholarshipsRequest $request = new GetQualifiedStudentsScholarshipsRequest(), ?array $options = null): Pager
+    {
+        return new CursorPager(
+            request: $request,
+            getNextPage: fn (GetQualifiedStudentsScholarshipsRequest $request) => $this->_getQualifiedStudents($scholarshipId, $request, $options),
+            setCursor: function (GetQualifiedStudentsScholarshipsRequest $request, ?string $cursor) {
+                $request->startingAfter = $cursor;
+            },
+            /* @phpstan-ignore-next-line */
+            getNextCursor: fn (?QualifiedStudentV1ListResponse $response) => $response?->nextCursor ?? null,
+            /* @phpstan-ignore-next-line */
+            getItems: fn (?QualifiedStudentV1ListResponse $response) => $response?->data ?? [],
+        );
+    }
+
+    /**
+     * Ranks the scholarship's Applied, Awarded and Denied applications by score, highest first, ties by last name,
+     * the order and numbers of the Award & Deny grid sorted by Score. Each row has the applicant, the
+     * application's `application_status`, and the score; an applicant with no score yet has
+     * `score` null and is listed last. On a scholarship whose review group has two panels, rows also carry the
+     * panel 2 score. Saved Award & Deny filters are not applied.
+     *
+     * <b>This is the top N and has no next page.</b>`limit` is the number of applicants to list, 25 by
+     * default and capped at 100: a larger value is read as 100. `has_more` is always `false` and no
+     * cursor is given; `total_count` is how many applicants are ranked in all. A scholarship that does not
+     * exist at your institution, including one from another institution, or one outside the departments of a
+     * department-limited person, returns `404 scholarship_not_found`.
+     *
+     *
+     * Assistant capability: `springiq_list_review_results`. Required permission: Scholarships (applies when called on behalf of a signed-in person).
+     *
+     * Example:
+     * ```php
+     * $client->scholarships->listReviewResults(
+     *     'scholarshipId',
+     *     new ListReviewResultsScholarshipsRequest([]),
+     * );
+     * ```
+     *
+     * @param string $scholarshipId The scholarship's stored ID.
+     * @param ListReviewResultsScholarshipsRequest $request
+     * @param ?array{
+     *   baseUrl?: string,
+     *   maxRetries?: int,
+     *   timeout?: float,
+     *   headers?: array<string, string>,
+     *   queryParameters?: array<string, mixed>,
+     *   bodyProperties?: array<string, mixed>,
+     * } $options
+     * @return ?ScholarshipReviewResultV1ListResponse
+     * @throws AwardspringException
+     * @throws AwardspringApiException
+     */
+    public function listReviewResults(string $scholarshipId, ListReviewResultsScholarshipsRequest $request = new ListReviewResultsScholarshipsRequest(), ?array $options = null): ?ScholarshipReviewResultV1ListResponse
+    {
+        $options = array_merge($this->options, $options ?? []);
+        $query = [];
+        if ($request->limit != null) {
+            $query['limit'] = $request->limit;
+        }
+        try {
+            $response = $this->client->sendRequest(
+                new JsonApiRequest(
+                    baseUrl: $options['baseUrl'] ?? $this->client->options['baseUrl'] ?? Environments::UnitedStates->value,
+                    path: "api/v1/scholarships/{$scholarshipId}/review-results",
+                    method: HttpMethod::GET,
+                    query: $query,
+                ),
+                $options,
+            );
+            $statusCode = $response->getStatusCode();
+            if ($statusCode >= 200 && $statusCode < 400) {
+                $json = $response->getBody()->getContents();
+                if (empty($json)) {
+                    return null;
+                }
+                return ScholarshipReviewResultV1ListResponse::fromJson($json);
+            }
+        } catch (JsonException $e) {
+            throw new AwardspringException(message: "Failed to deserialize response: {$e->getMessage()}", previous: $e);
+        } catch (ClientExceptionInterface $e) {
+            throw new AwardspringException(message: $e->getMessage(), previous: $e);
+        }
+        throw new AwardspringApiException(
+            message: 'API request failed',
+            statusCode: $statusCode,
+            body: $response->getBody()->getContents(),
+        );
     }
 
     /**
@@ -474,6 +604,81 @@ class ScholarshipsClient
             getNextCursor: fn (?AwardedStudentV1ListResponse $response) => $response?->nextCursor ?? null,
             /* @phpstan-ignore-next-line */
             getItems: fn (?AwardedStudentV1ListResponse $response) => $response?->data ?? [],
+        );
+    }
+
+    /**
+     * Returns one page of students in the standard list envelope, each with their stored ID and name. `total_count`
+     * is always present: the number of students across every page. A student is listed when the saved match result for
+     * the scholarship is Qualified and the student has no live application to it (applied, awarded or denied); a student
+     * who withdrew is listed again. Archived and inactive accounts are left out. The result is read in the
+     * scholarship's own award cycle, which `GET /api/v1/scholarships/{scholarshipId}` names.
+     *
+     *
+     * Returns `404 scholarship_not_found`, naming `scholarship_id` in `param`, for a scholarship the
+     * institution does not have. When called on behalf of a signed-in person, a scholarship outside their departments
+     * answers the same way, and the person needs both the Scholarships and Users permissions.
+     *
+     *
+     * Assistant capability: `springiq_get_scholarship_qualified_students`. Required permission: Scholarships (applies when called on behalf of a signed-in person).
+     *
+     * @param string $scholarshipId
+     * @param GetQualifiedStudentsScholarshipsRequest $request
+     * @param ?array{
+     *   baseUrl?: string,
+     *   maxRetries?: int,
+     *   timeout?: float,
+     *   headers?: array<string, string>,
+     *   queryParameters?: array<string, mixed>,
+     *   bodyProperties?: array<string, mixed>,
+     * } $options
+     * @return ?QualifiedStudentV1ListResponse
+     * @throws AwardspringException
+     * @throws AwardspringApiException
+     */
+    private function _getQualifiedStudents(string $scholarshipId, GetQualifiedStudentsScholarshipsRequest $request = new GetQualifiedStudentsScholarshipsRequest(), ?array $options = null): ?QualifiedStudentV1ListResponse
+    {
+        $options = array_merge($this->options, $options ?? []);
+        $query = [];
+        if ($request->limit != null) {
+            $query['limit'] = $request->limit;
+        }
+        if ($request->startingAfter != null) {
+            $query['starting_after'] = $request->startingAfter;
+        }
+        if ($request->endingBefore != null) {
+            $query['ending_before'] = $request->endingBefore;
+        }
+        if ($request->include != null) {
+            $query['include'] = $request->include;
+        }
+        try {
+            $response = $this->client->sendRequest(
+                new JsonApiRequest(
+                    baseUrl: $options['baseUrl'] ?? $this->client->options['baseUrl'] ?? Environments::UnitedStates->value,
+                    path: "api/v1/scholarships/{$scholarshipId}/qualified-students",
+                    method: HttpMethod::GET,
+                    query: $query,
+                ),
+                $options,
+            );
+            $statusCode = $response->getStatusCode();
+            if ($statusCode >= 200 && $statusCode < 400) {
+                $json = $response->getBody()->getContents();
+                if (empty($json)) {
+                    return null;
+                }
+                return QualifiedStudentV1ListResponse::fromJson($json);
+            }
+        } catch (JsonException $e) {
+            throw new AwardspringException(message: "Failed to deserialize response: {$e->getMessage()}", previous: $e);
+        } catch (ClientExceptionInterface $e) {
+            throw new AwardspringException(message: $e->getMessage(), previous: $e);
+        }
+        throw new AwardspringApiException(
+            message: 'API request failed',
+            statusCode: $statusCode,
+            body: $response->getBody()->getContents(),
         );
     }
 

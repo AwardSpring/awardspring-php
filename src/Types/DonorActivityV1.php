@@ -130,6 +130,12 @@ class DonorActivityV1 extends JsonSerializableType
     public ?string $campaignId;
 
     /**
+     * @var ?string $campaignName The name of the campaign (logged monetary activities); null when there is no campaign.
+     */
+    #[JsonProperty('campaign_name')]
+    public ?string $campaignName;
+
+    /**
      * @var ?string $assignedToUserId The stored ID of the staff member the activity is assigned to (logged activities); null otherwise.
      */
     #[JsonProperty('assigned_to_user_id')]
@@ -159,6 +165,7 @@ class DonorActivityV1 extends JsonSerializableType
      *   giftAcknowledgementSent?: ?bool,
      *   giftType?: ?string,
      *   campaignId?: ?string,
+     *   campaignName?: ?string,
      *   assignedToUserId?: ?string,
      *   senderName?: ?string,
      * } $values
@@ -182,6 +189,7 @@ class DonorActivityV1 extends JsonSerializableType
         $this->giftAcknowledgementSent = $values['giftAcknowledgementSent'] ?? null;
         $this->giftType = $values['giftType'] ?? null;
         $this->campaignId = $values['campaignId'] ?? null;
+        $this->campaignName = $values['campaignName'] ?? null;
         $this->assignedToUserId = $values['assignedToUserId'] ?? null;
         $this->senderName = $values['senderName'] ?? null;
     }
