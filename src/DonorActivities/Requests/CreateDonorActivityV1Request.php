@@ -55,9 +55,13 @@ class CreateDonorActivityV1Request extends JsonSerializableType
 
     /**
      * Optional fund identifier the pledge is directed toward. Only meaningful when ActivityType
-     * is `LoggedPledge`. When the tenant has Funds Management enabled, the value must match an existing
-     * fund's `FundIdName`; otherwise a `fund_not_found` error is returned. When Funds Management
-     * is disabled, the value is stored as a free-form label without validation. Example: `"GEN-2026"`.
+     * is `LoggedPledge`. When the tenant has Funds Management enabled, except at an institution using
+     * Fund Management, the value must match an existing fund's `FundIdName`; otherwise a
+     * `fund_not_found` error is returned. When Funds Management
+     * is disabled, the value is stored as a free-form label without validation. At an institution using
+     * Fund Management, a name no fund carries creates that fund as a Draft for its owner to finish setting
+     * up, and a Closed fund returns a `validation_failed` error. Example: `"GEN-2026"`.
+     * At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
      *
      * @var ?string $fundId
      */

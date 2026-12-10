@@ -67,8 +67,14 @@ class CreateGiftV1Request extends JsonSerializableType
     public ?string $giftDate;
 
     /**
-     * Fund the gift is directed toward. When the tenant has Funds Management enabled the value must
-     * match an existing fund's identifier; otherwise it is stored as a free-form label.
+     * Fund the gift is directed toward. When the tenant has Funds Management enabled, except at an
+     * institution using Fund Management, the value must match an existing fund's identifier; otherwise
+     * it is stored as a free-form label. At an institution using Fund Management, a name no fund carries
+     * creates that fund as Active when this is a gift that is not in-kind, because the gift is its
+     * first deposit. For a pledge or an in-kind gift the new fund is a Draft instead, for its owner
+     * to finish setting up. A Closed fund returns a
+     * `validation_failed` error.
+     * At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
      *
      * @var ?string $fundId
      */

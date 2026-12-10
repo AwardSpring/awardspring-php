@@ -29,16 +29,31 @@ class DonorQuickStatsV1 extends JsonSerializableType
     public ?int $lifetimeGiftCount;
 
     /**
-     * @var ?float $yearTotal
+     * @var ?float $yearTotal The donor's giving from January 1 of the current calendar year. For the school's fiscal year, read `fiscal_year_total`.
      */
     #[JsonProperty('year_total')]
     public ?float $yearTotal;
 
     /**
-     * @var ?int $yearGiftCount
+     * @var ?int $yearGiftCount The number of gifts since January 1 of the current calendar year. For the school's fiscal year, read `fiscal_year_gift_count`.
      */
     #[JsonProperty('year_gift_count')]
     public ?int $yearGiftCount;
+
+    /**
+     * The donor's giving in the school's current fiscal year, in the school's time zone. The fiscal year starts on the date set in the school's
+     * impact timeline settings, July 1 when none is set, and a gift on that first day counts in the new year. Refunded and reversed gifts are left out.
+     *
+     * @var ?float $fiscalYearTotal
+     */
+    #[JsonProperty('fiscal_year_total')]
+    public ?float $fiscalYearTotal;
+
+    /**
+     * @var ?int $fiscalYearGiftCount The number of gifts in the school's current fiscal year, counted on the same basis as `fiscal_year_total`. Refunded and reversed gifts are not counted.
+     */
+    #[JsonProperty('fiscal_year_gift_count')]
+    public ?int $fiscalYearGiftCount;
 
     /**
      * @var ?float $lastGift
@@ -80,6 +95,8 @@ class DonorQuickStatsV1 extends JsonSerializableType
      *   lifetimeGiftCount?: ?int,
      *   yearTotal?: ?float,
      *   yearGiftCount?: ?int,
+     *   fiscalYearTotal?: ?float,
+     *   fiscalYearGiftCount?: ?int,
      *   lastGift?: ?float,
      *   lastGiftDate?: ?int,
      *   includeSoftCredits?: ?bool,
@@ -95,6 +112,8 @@ class DonorQuickStatsV1 extends JsonSerializableType
         $this->lifetimeGiftCount = $values['lifetimeGiftCount'] ?? null;
         $this->yearTotal = $values['yearTotal'] ?? null;
         $this->yearGiftCount = $values['yearGiftCount'] ?? null;
+        $this->fiscalYearTotal = $values['fiscalYearTotal'] ?? null;
+        $this->fiscalYearGiftCount = $values['fiscalYearGiftCount'] ?? null;
         $this->lastGift = $values['lastGift'] ?? null;
         $this->lastGiftDate = $values['lastGiftDate'] ?? null;
         $this->includeSoftCredits = $values['includeSoftCredits'] ?? null;

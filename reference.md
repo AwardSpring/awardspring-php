@@ -900,9 +900,13 @@ types. Example: `5000.00`.
 **$fundId:** `?string` 
 
 Optional fund identifier the pledge is directed toward. Only meaningful when ActivityType
-is `LoggedPledge`. When the tenant has Funds Management enabled, the value must match an existing
-fund's `FundIdName`; otherwise a `fund_not_found` error is returned. When Funds Management
-is disabled, the value is stored as a free-form label without validation. Example: `"GEN-2026"`.
+is `LoggedPledge`. When the tenant has Funds Management enabled, except at an institution using
+Fund Management, the value must match an existing fund's `FundIdName`; otherwise a
+`fund_not_found` error is returned. When Funds Management
+is disabled, the value is stored as a free-form label without validation. At an institution using
+Fund Management, a name no fund carries creates that fund as a Draft for its owner to finish setting
+up, and a Closed fund returns a `validation_failed` error. Example: `"GEN-2026"`.
+At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
     
 </dd>
 </dl>
@@ -2056,6 +2060,10 @@ Returns the funds belonging to the institution your API key is issued for, in th
 `data`). Page forward by passing the returned `next_cursor` as
 `starting_after`. Filter with `?q=` (case-insensitive substring match on the
 fund name).
+            
+Each fund carries `id` (its stored ID) and `name`. The `fund_id` field is
+deprecated: it holds the same value as `name` and will be removed 90 days after the
+release that introduced `name`. Read `name` instead.
 
 Assistant capability: `springiq_list_funds`. Required permission: Funds (applies when called on behalf of a signed-in person).
 </dd>
@@ -2571,8 +2579,14 @@ Required. A time with a zone (`Z` or an offset such as `-05:00`) is that exact m
 
 **$fundId:** `?string` 
 
-Fund the gift is directed toward. When the tenant has Funds Management enabled the value must
-match an existing fund's identifier; otherwise it is stored as a free-form label.
+Fund the gift is directed toward. When the tenant has Funds Management enabled, except at an
+institution using Fund Management, the value must match an existing fund's identifier; otherwise
+it is stored as a free-form label. At an institution using Fund Management, a name no fund carries
+creates that fund as Active when this is a gift that is not in-kind, because the gift is its
+first deposit. For a pledge or an in-kind gift the new fund is a Draft instead, for its owner
+to finish setting up. A Closed fund returns a
+`validation_failed` error.
+At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
     
 </dd>
 </dl>
@@ -2789,8 +2803,12 @@ pledge, which has no payment type, and on a gift given online.
 **$fundId:** `?string` 
 
 The institution's own code for the fund the gift is directed toward, as the gift returns it in
-`fund_id`. When the institution uses Funds Management it must name one of its funds. Send an
-empty string to clear it.
+`fund_id`. When the institution uses Funds Management, and not Fund Management, it must name one
+of its funds. Send an empty string to clear it. At an institution using Fund Management, a code no
+fund carries creates that fund instead: Active on a gift that is not in-kind, because the gift is
+its first deposit, and a Draft on a pledge or an in-kind gift. A Closed fund is refused unless the
+gift already carries it.
+At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
     
 </dd>
 </dl>
@@ -4336,7 +4354,9 @@ $client->scholarships->create(
 Optional external fund identifier (matches a `Fund.FundIdName` in the tenant's funds
 directory). When Funds Management is enabled and the supplied ID does not match an existing
 fund, a new fund row is created automatically. When it matches, the scholarship is linked to
-that fund. Example: `"GEN-2026"`.
+that fund. At an institution using Fund Management the new fund starts as a Draft, and a
+Closed fund is refused. Example: `"GEN-2026"`.
+At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
     
 </dd>
 </dl>
@@ -4719,8 +4739,10 @@ Example: `"4MZ8RT2QX"`.
 **$fundId:** `?string` 
 
 The fund code the scholarship is paid from, as the create call takes it, at most 128 characters. A code the
-institution does not have yet adds that fund, as the Details tab does. An empty string removes the fund.
+institution does not have yet adds that fund, as the Details tab does. At an institution using Fund
+Management the new fund starts as a Draft, and a Closed fund is refused. An empty string removes the fund.
 Example: `"NURS-2026"`.
+At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
     
 </dd>
 </dl>

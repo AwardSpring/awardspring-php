@@ -39,8 +39,12 @@ class UpdateGiftV1Request extends JsonSerializableType
 
     /**
      * The institution's own code for the fund the gift is directed toward, as the gift returns it in
-     * `fund_id`. When the institution uses Funds Management it must name one of its funds. Send an
-     * empty string to clear it.
+     * `fund_id`. When the institution uses Funds Management, and not Fund Management, it must name one
+     * of its funds. Send an empty string to clear it. At an institution using Fund Management, a code no
+     * fund carries creates that fund instead: Active on a gift that is not in-kind, because the gift is
+     * its first deposit, and a Draft on a pledge or an in-kind gift. A Closed fund is refused unless the
+     * gift already carries it.
+     * At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
      *
      * @var ?string $fundId
      */

@@ -60,6 +60,10 @@ class FundsClient
      * `starting_after`. Filter with `?q=` (case-insensitive substring match on the
      * fund name).
      *
+     * Each fund carries `id` (its stored ID) and `name`. The `fund_id` field is
+     * deprecated: it holds the same value as `name` and will be removed 90 days after the
+     * release that introduced `name`. Read `name` instead.
+     *
      * Assistant capability: `springiq_list_funds`. Required permission: Funds (applies when called on behalf of a signed-in person).
      *
      * Example:
@@ -101,6 +105,10 @@ class FundsClient
      * `data`). Page forward by passing the returned `next_cursor` as
      * `starting_after`. Filter with `?q=` (case-insensitive substring match on the
      * fund name).
+     *
+     * Each fund carries `id` (its stored ID) and `name`. The `fund_id` field is
+     * deprecated: it holds the same value as `name` and will be removed 90 days after the
+     * release that introduced `name`. Read `name` instead.
      *
      * Assistant capability: `springiq_list_funds`. Required permission: Funds (applies when called on behalf of a signed-in person).
      *

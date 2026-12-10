@@ -55,8 +55,10 @@ class UpdateScholarshipV1Request extends JsonSerializableType
 
     /**
      * The fund code the scholarship is paid from, as the create call takes it, at most 128 characters. A code the
-     * institution does not have yet adds that fund, as the Details tab does. An empty string removes the fund.
+     * institution does not have yet adds that fund, as the Details tab does. At an institution using Fund
+     * Management the new fund starts as a Draft, and a Closed fund is refused. An empty string removes the fund.
      * Example: `"NURS-2026"`.
+     * At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
      *
      * @var ?string $fundId
      */

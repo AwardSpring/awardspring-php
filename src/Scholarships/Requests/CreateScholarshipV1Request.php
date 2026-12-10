@@ -18,7 +18,9 @@ class CreateScholarshipV1Request extends JsonSerializableType
      * Optional external fund identifier (matches a `Fund.FundIdName` in the tenant's funds
      * directory). When Funds Management is enabled and the supplied ID does not match an existing
      * fund, a new fund row is created automatically. When it matches, the scholarship is linked to
-     * that fund. Example: `"GEN-2026"`.
+     * that fund. At an institution using Fund Management the new fund starts as a Draft, and a
+     * Closed fund is refused. Example: `"GEN-2026"`.
+     * At an institution using Fund Management, if another request is creating the same fund at that moment and this one cannot wait for it, the answer is `409 fund_busy`; send the request again.
      *
      * @var ?string $fundId
      */
