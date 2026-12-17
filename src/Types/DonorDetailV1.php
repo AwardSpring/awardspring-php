@@ -307,6 +307,38 @@ class DonorDetailV1 extends JsonSerializableType
     public ?bool $includeSoftCredits;
 
     /**
+     * The donor's level: `Annual`, `Mid`, `Major` or `Principal`. It is the
+     * level the institution's donor portal shows this donor, worked out from the total of every
+     * gift recorded for them: under $1,000 is `Annual`, from $1,000 is `Mid`, from
+     * $25,000 is `Major` and from $1,000,000 is `Principal`. When staff have set or held
+     * the donor's level by hand, that level is shown instead. Null when the request is made as a
+     * signed-in user who may not see donors' giving. The same value the donors list shows for this
+     * donor. Null on a dry-run create, because no donor was saved.
+     *
+     * @var ?value-of<DonorDetailV1Level> $level
+     */
+    #[JsonProperty('level')]
+    public ?string $level;
+
+    /**
+     * The donor's giving status: `Recurring`, `New` or `Lapsed`.
+     * `Recurring` means the donor has a recurring gift that is still running (it has not been
+     * cancelled or stopped, and its end date, if it has one, has not arrived) and at least one
+     * payment from it has gone through. Otherwise the donor's gift dates decide: `New` means
+     * their first gift was in the last 12 months, and `Lapsed` means their last gift was more
+     * than 12 months ago. The 12 months count back from the moment of the request, not from the
+     * start of a fiscal year. A donor who fits more than one is `Recurring` before `New`,
+     * and `New` before `Lapsed`. Null for a donor who has never given, or whose first gift
+     * was more than 12 months ago and who has given again within the last 12 months. Also null
+     * when the request is made as a signed-in user who may not see donors' giving. The same value
+     * the donors list shows for this donor. Null on a dry-run create, because no donor was saved.
+     *
+     * @var ?value-of<DonorDetailV1GivingStatus> $givingStatus
+     */
+    #[JsonProperty('giving_status')]
+    public ?string $givingStatus;
+
+    /**
      * When anything stored on the donor that the API returns last changed, in UTC epoch seconds: their
      * name, contact details, profile, whether their donor record is archived, the tags on them, their answers
      * to the school's donor custom fields, or which kinds of email they are opted out of. Renaming a tag, a
@@ -365,6 +397,8 @@ class DonorDetailV1 extends JsonSerializableType
      *   description?: ?string,
      *   notes?: ?string,
      *   includeSoftCredits?: ?bool,
+     *   level?: ?value-of<DonorDetailV1Level>,
+     *   givingStatus?: ?value-of<DonorDetailV1GivingStatus>,
      *   lastChangedAt?: ?int,
      * } $values
      */
@@ -414,6 +448,8 @@ class DonorDetailV1 extends JsonSerializableType
         $this->description = $values['description'] ?? null;
         $this->notes = $values['notes'] ?? null;
         $this->includeSoftCredits = $values['includeSoftCredits'] ?? null;
+        $this->level = $values['level'] ?? null;
+        $this->givingStatus = $values['givingStatus'] ?? null;
         $this->lastChangedAt = $values['lastChangedAt'] ?? null;
     }
 

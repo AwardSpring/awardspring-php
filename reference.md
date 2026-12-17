@@ -2250,7 +2250,18 @@ Returns one page at a time. Without filters the list covers the whole
 institution. Narrow it with `donor_id` (a donor's stored ID) to scope to a single donor, `type` to
 return only gifts or only pledges, and `q` to search the subject and description, the donor's
 name, organization or email, and the fund's name. `donor_id` takes any donor
-`GET /api/v1/donors/{id}` returns, an archived one included.
+`GET /api/v1/donors/{id}` returns, an archived one included. Each gift carries `donor_name`, the
+donor's name: an organization's name, or a person's first and last name.
+
+
+Narrow it to one fund with `fund_id`, the fund's identifier as the funds list and each gift's
+`fund_id` carry it, not case sensitive: only the gifts and pledges recorded to that fund are listed, never
+one that merely mentions the fund in its subject or donor, and a fund that is not one of this institution's
+returns `404 fund_not_found`. Narrow it to dates with `start_date` and `end_date`, each written
+`yyyy-MM-dd` and read as a day on the institution's own clock, both days included; a day written another
+way, or an `end_date` before `start_date`, returns `400 validation_failed` naming the parameter.
+Narrow it to amounts with `min_amount` and `max_amount`, both included; a gift or pledge with no
+amount is left out, and a `max_amount` below `min_amount` returns `400 validation_failed`.
 
 
 With no `sort`, gifts are listed in the order they were recorded, earliest recorded first.
@@ -2259,8 +2270,9 @@ Sort by gift `date` with `sort`: `date_desc` lists the newest gift date first an
 to the next: the most recently recorded first for `date_desc`, the earliest recorded first
 for `date_asc`.
 
-`sort`, `donor_id`, `campaign_id`, `custom_field`, `custom_field_value`, `type` and `q` work together. Send the same ones on every
-page: a cursor sent with a different `sort`, `donor_id`, `campaign_id`, `custom_field`, `custom_field_value`, `type` or `q` returns
+`sort`, `donor_id`, `campaign_id`, `fund_id`, `start_date`, `end_date`, `min_amount`,
+`max_amount`, `custom_field`, `custom_field_value`, `type` and `q` work together. Send the same ones on every
+page: a cursor sent with a different value for any of them returns
 `400 invalid_cursor`. `campaign_id` lists only the gifts and pledges recorded to that campaign, and returns
 `404 campaign_not_found` when it is not one of this institution's campaigns. `include_custom_fields=true` adds `custom_fields` to every gift and pledge: each of the institution's gift
 custom fields that applies to the record, with the record's answer or no value. `custom_field` with `custom_field_value` lists only
@@ -2282,7 +2294,8 @@ list, and a list with neither filter never lists it removed. Every page carries 
 page of one walk; start the next sync from it. A gift may appear in two syncs in a row, but none is
 missed.
 
-`changed_since` works with `donor_id` and `type`. With `sort`, `q`, `campaign_id` or `custom_field` it
+`changed_since` works with `donor_id` and `type`. With `sort`, `q`, `campaign_id`, `custom_field`,
+`fund_id`, `start_date`, `end_date`, `min_amount` or `max_amount` it
 returns `400 validation_failed` with `param` naming the parameter it cannot be combined
 with. A time in the future, or anything but a whole number of seconds, returns
 `400 validation_failed` with `param` set to `changed_since`. A cursor sent with a
@@ -2334,6 +2347,70 @@ $client->gifts->list(
 Optional campaign scope (`?campaign_id=`): a campaign's stored ID, as the campaigns list returns it. Lists only the
 gifts and pledges recorded to that campaign. An ID that is not one of this institution's campaigns returns
 `404 campaign_not_found`. It cannot be combined with `changed_since`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$fundId:** `?string` 
+
+Optional fund scope (`?fund_id=`): the fund's identifier as the institution names it, the value the funds
+list and each gift's `fund_id` carry, matched without regard to case or surrounding spaces. Lists only the
+gifts and pledges recorded to that fund; one whose subject, description or donor merely mentions the fund is not
+listed. A value that is not one of this institution's funds returns `404 fund_not_found` with `param`
+set to `fund_id`. It cannot be combined with `changed_since`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$startDate:** `?string` 
+
+Only gifts and pledges dated on or after this day (`?start_date=2026-07-01`), written `yyyy-MM-dd` and
+read as a day on the institution's own clock, the same clock as each gift's `date`. A gift on that day is
+included. A day written any other way returns `400 validation_failed` with `param` set to
+`start_date`. It cannot be combined with `changed_since`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$endDate:** `?string` 
+
+Only gifts and pledges dated on or before this day (`?end_date=2026-07-31`), written `yyyy-MM-dd` and
+read as a day on the institution's own clock. A gift on that day, at any time up to midnight, is included. A day
+written any other way, or one before `start_date`, returns `400 validation_failed` with `param`
+set to `end_date`. It cannot be combined with `changed_since`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$minAmount:** `?float` 
+
+Only gifts and pledges of at least this amount (`?min_amount=500`). A gift of exactly this amount is
+included; a gift or pledge with no amount recorded is not. It cannot be combined with `changed_since`.
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**$maxAmount:** `?float` 
+
+Only gifts and pledges of at most this amount (`?max_amount=1000`). A gift of exactly this amount is
+included; a gift or pledge with no amount recorded is not. A value below `min_amount` returns
+`400 validation_failed` with `param` set to `max_amount`. It cannot be combined with
+`changed_since`.
     
 </dd>
 </dl>
@@ -2418,7 +2495,8 @@ first. With no `type`, it also lists each gift or pledge removed since that time
 `donor_id` or `type`, a gift or pledge that moved to another donor or switched between gift
 and pledge is listed that way too, at the time it changed, unless it matches the list again. Start the
 next sync from the list's `complete_up_to`. A time in the future, or anything but a whole number
-of seconds, returns `400 validation_failed`. It cannot be combined with `q`, `sort`, `custom_field` or `campaign_id`.
+of seconds, returns `400 validation_failed`. It cannot be combined with `q`, `sort`, `custom_field`, `campaign_id`,
+`fund_id`, `start_date`, `end_date`, `min_amount` or `max_amount`.
     
 </dd>
 </dl>

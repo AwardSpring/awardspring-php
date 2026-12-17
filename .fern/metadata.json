@@ -15,9 +15,9 @@
       ]
     }
   },
-  "originGitCommit": "9878552bf3f278c9a495c38e8edaf97837b95d66",
+  "originGitCommit": "e59ee0f4453b43530483648e4524dd3dc71570c0",
   "originGitCommitIsDirty": false,
   "invokedBy": "ci",
   "ciProvider": "azure-pipelines",
-  "sdkVersion": "0.2.2"
+  "sdkVersion": "0.2.3"
 }

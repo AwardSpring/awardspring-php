@@ -26,7 +26,7 @@ class AwardedStudentV1 extends JsonSerializableType
     public ?string $id;
 
     /**
-     * @var ?string $awardCode The award's 8-character award code. May be empty on awards made before award codes existed.
+     * @var ?string $awardCode The award's 8-character award code. Given the first time the application is awarded, it never changes after that.
      */
     #[JsonProperty('award_code')]
     public ?string $awardCode;

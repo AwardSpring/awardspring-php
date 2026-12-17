@@ -33,6 +33,15 @@ class GiftV1 extends JsonSerializableType
     public ?string $donorId;
 
     /**
+     * The donor's name: an organization's name for an organization donor, otherwise the person's first and last
+     * name. `null` when the donor has no name recorded.
+     *
+     * @var ?string $donorName
+     */
+    #[JsonProperty('donor_name')]
+    public ?string $donorName;
+
+    /**
      * @var ?string $type `gift` for money already given, or `pledge` for money promised.
      */
     #[JsonProperty('type')]
@@ -159,6 +168,7 @@ class GiftV1 extends JsonSerializableType
      *   object?: ?string,
      *   id?: ?string,
      *   donorId?: ?string,
+     *   donorName?: ?string,
      *   type?: ?string,
      *   giftType?: ?string,
      *   amount?: ?float,
@@ -183,6 +193,7 @@ class GiftV1 extends JsonSerializableType
         $this->object = $values['object'] ?? null;
         $this->id = $values['id'] ?? null;
         $this->donorId = $values['donorId'] ?? null;
+        $this->donorName = $values['donorName'] ?? null;
         $this->type = $values['type'] ?? null;
         $this->giftType = $values['giftType'] ?? null;
         $this->amount = $values['amount'] ?? null;

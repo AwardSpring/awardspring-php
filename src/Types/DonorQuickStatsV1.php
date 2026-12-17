@@ -62,6 +62,9 @@ class DonorQuickStatsV1 extends JsonSerializableType
     public ?float $lastGift;
 
     /**
+     * When the donor's most recent gift was made, as the institution's own wall-clock time sent as epoch seconds, the same as a gift's `date`.
+     * The number is not a true UTC moment: read it as UTC and show it as is; do not convert it to the viewer's time zone.
+     *
      * @var ?int $lastGiftDate
      */
     #[JsonProperty('last_gift_date')]

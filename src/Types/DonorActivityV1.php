@@ -142,6 +142,17 @@ class DonorActivityV1 extends JsonSerializableType
     public ?string $assignedToUserId;
 
     /**
+     * The name of the staff member the activity is assigned to (logged activities): their first and last
+     * name, or `"AwardSpring staff"` when the activity is assigned to a member of AwardSpring's own
+     * support staff. Null when the activity is assigned to no one, and for emails, text messages, awards
+     * and applications.
+     *
+     * @var ?string $assignedToName
+     */
+    #[JsonProperty('assigned_to_name')]
+    public ?string $assignedToName;
+
+    /**
      * @var ?string $senderName Sender display name (system emails only); null otherwise.
      */
     #[JsonProperty('sender_name')]
@@ -167,6 +178,7 @@ class DonorActivityV1 extends JsonSerializableType
      *   campaignId?: ?string,
      *   campaignName?: ?string,
      *   assignedToUserId?: ?string,
+     *   assignedToName?: ?string,
      *   senderName?: ?string,
      * } $values
      */
@@ -191,6 +203,7 @@ class DonorActivityV1 extends JsonSerializableType
         $this->campaignId = $values['campaignId'] ?? null;
         $this->campaignName = $values['campaignName'] ?? null;
         $this->assignedToUserId = $values['assignedToUserId'] ?? null;
+        $this->assignedToName = $values['assignedToName'] ?? null;
         $this->senderName = $values['senderName'] ?? null;
     }
 
